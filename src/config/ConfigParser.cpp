@@ -102,3 +102,203 @@ std::vector<std::string> ConfigParser::parseDirectiveArgs(const std::vector<std:
     }
     return args;
 }
+
+// server { ... }
+ServerConfig ConfigParser::parseServerBlock(const std::vector<std::string>& tokens, size_t& index)
+{
+    ServerConfig server;    
+
+    expectToken(tokens, index, "server");
+    expectToken(tokens, index, "{");
+
+    while(index < tokens.size() && tokens[index] != "}")
+    {
+        std::string directive = tokens[index];
+        ++index;
+        if(directive == "location")
+        {
+            LocationConfig loc = parseLocationBlock(tokens, index);
+            server.locations.push_back(loc);
+            continue;
+        }
+        else
+        {
+            std::vector<std::string> args = parseDirectiveArgs(tokens, index);
+
+            if(directive == "listen")
+            {
+                if(args.size() != 1)
+                    throw std::runtime_error("Config error: 'listen' ");
+                size_t colonPos = args[0].find(':');
+                std::string portStr;
+
+                if(colonPos != std::string::npos)
+                {
+                    server.host = args[0].substr(0, colonPos);
+                    portStr = args[0].substr(colonPos + 1);
+
+                    if(server.host.empty())
+                        throw std::runtime_error("Config error: serverpost");
+                    if(portStr.empty())
+                        throw std::runtime_error("Config error: portStr");
+                }
+                else
+                {
+                    portStr = args[0];
+                }
+
+                std::istringstream iss(portStr);
+                iss >> server.port;
+                if(iss.fail() || !iss.eof())
+                    throw std::runtime_error("Config error: 'listen' iss error");
+
+            }
+            else if(directive == "server_name")
+            {
+                for(size_t i = 0; i < args.size(); ++i)
+                {
+                    server.serverNames.push_back((args[i]));
+                }
+            }
+            else if(directive == "root")
+            {
+                if(args.size() != 1)
+                    throw std::runtime_error("Config error: 'root'");
+                server.root = args[0];
+            }
+            else if (directive == "index")
+            {
+                if(args.size() != 1)
+                    throw std::runtime_error("Config error: 'index'");
+                server.index = args[0];
+            }
+            else if(directive == "client_max_body_size")
+            {
+                if(args.size() != 1)
+                    throw std::runtime_error("Config error: 'client_max_body_size'");
+                std::istringstream iss(args[0]);
+
+                iss >> server.clientMaxBodySize;
+                if(iss.fail() || !iss.eof())
+                    throw std::runtime_error("Config error: 'client_max_body_size' stringstrem");
+                
+            }
+            else if(directive == "error_page")
+            {
+                if(args.size() < 2)
+                    throw std::runtime_error("Config error: 'error_page' ");
+                
+                for(size_t i = 0; i < args.size() -1; ++i)
+                {
+                    int code;
+                    std::istringstream iss(args[i]);
+                    iss >>  code;
+                    if(iss.fail() || !iss.eof())
+                        throw std::runtime_error("Config error: stringstrem error_page");
+                    server.errorPages[code] = args.back();
+                }
+            }
+            else
+            {
+                throw std::runtime_error("Config error: unknown directive '" +directive + "' in server block ");
+            }
+        
+        }
+    } 
+    expectToken(tokens, index, "}");
+
+    for(size_t i = 0; i < server.locations.size(); ++i)
+    {
+        if(server.locations[i].root.empty())
+            server.locations[i].root = server.root;
+        if(server.locations[i].index.empty())
+            server.locations[i].index = server.index;
+    }
+    return server;
+    
+}
+
+// location /path { ... }
+LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& tokens, size_t& index)
+{
+    LocationConfig loc;
+    
+    if(index >= tokens.size())
+        throw std::runtime_error("Config error: expected path after 'location'");
+    if(tokens[index] == "{" || tokens[index] == "}" || tokens[index] == ";")
+        throw std::runtime_error("Config error: expcected proper path");
+    
+    loc.path = tokens[index];
+    ++index;
+    expectToken(tokens, index, "{"); // we kinda validating and expecting the opening '{'
+
+    while(index < tokens.size() && tokens[index] != "}")
+    {
+        std::string directive = tokens[index];
+        ++index;
+
+        std::vector<std::string> args = parseDirectiveArgs(tokens, index);
+
+        if(directive == "root")
+        {
+            if(args.size() != 1)
+                throw std::runtime_error("Config error: 'root' expects 1 argument");
+            loc.root = args[0];
+        }
+        else if(directive == "index")
+        {
+            if(args.size() != 1)
+                throw std::runtime_error("Config error: 'index' expects 1 argument");
+            loc.index = args[0];
+        }
+        else if(directive == "allowed_methods")
+        {
+            for(size_t i = 0; i < args.size(); ++i)
+            {
+                if(args[i] != "GET" && args[i] != "POST" && args[i] != "DELETE")
+                    throw std::runtime_error("Config error: 'allowed_methods' not matched");
+                loc.allowedMethods.push_back(args[i]);
+            }
+        }
+        else if(directive == "autoindex")
+        {
+            if((args.size() != 1) || (args[0] != "on" && args[0] != "off"))
+                throw std::runtime_error("Config error: 'autoindex' is not on/off");
+            loc.autoindex = (args[0] == "on");
+        }
+        else if(directive == "upload_store")
+        {
+            if(args.size() != 1)
+                throw std::runtime_error("Config error: 'upload_store'");
+            loc.uploadStore = args[0];
+        }
+        else if(directive == "cgi_ext")
+        {
+            if(args.size() != 1)
+                throw std::runtime_error("Config error: 'cgi_ext'");
+            loc.cgiExt = args[0];
+        }
+        else if(directive == "cgi_pass")
+        {
+            if(args.size() != 1)
+                throw std::runtime_error("Config error: 'cgi_pass'");
+            loc.cgiPass = args[0];
+        }
+        else if(directive == "return")
+        {
+            if(args.size() != 2)
+                throw std::runtime_error("COnfig error: 'return' 301 /new-url");
+            std::istringstream iss(args[0]);
+            iss >> loc.redirectCode;
+            if(iss.fail() || !iss.eof())    
+                throw std::runtime_error("COnfig error: 'return' fail / eof");
+            loc.redirectUrl = args[1];
+        }
+        else
+        {
+            throw std::runtime_error("Config error: unknown directive '" + directive + "' in location block");
+        }
+    }
+    expectToken(tokens, index, "}");
+    return loc;
+} 
