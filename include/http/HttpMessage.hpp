@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:12:34 by akonstan          #+#    #+#             */
-/*   Updated: 2026/11/19 18:17:52 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/04 19:26:49 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,10 +16,12 @@
 # include <list>
 # include <string>
 
+typedef std::map<std::string, std::list<std::string> > header_t;
+
 class HttpMessage{
 	protected:
 		std::string	_start_line;
-		std::map<std::string, std::list<std::string> > _header;
+		header_t _header;
 		std::string	_body;
 		
 		HttpMessage();
@@ -29,10 +31,11 @@ class HttpMessage{
 		virtual ~HttpMessage();
 
 		const std::string& getStartLine() const;
-		const std::map<std::string, std::string>& getHeader() const;
+		const std::map<std::string, std::list<std::string> >& getHeader() const;
         const std::string& getBody() const;
 
 		virtual void setStartLine() = 0;
 		void addHeader(const std::string& key, const std::list<std::string>& value);
+		void appendBody(const std::string& str);
 };
 #endif

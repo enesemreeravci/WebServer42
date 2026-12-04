@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/11/18 16:19:37 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/04 18:34:41 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -49,4 +49,8 @@ const std::string& HttpMessage::getBody() const{
 
 void HttpMessage::addHeader(const std::string& key, const list<std::string>& value){
     _headers[key] = value;
+}
+
+void HttpMessage::appendBody(const std::string& str){
+	_body.append(str);
 }
