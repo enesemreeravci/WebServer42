@@ -19,8 +19,6 @@ class HttpRequest: public HttpMessage{
 		const std::string& getMethod() const;
 		const std::string& getTarget() const;
 		const std::string& getVersion() const;
-		const std::map<std::string, std::string>& getHeaders() const;
-		const std::string& getBody() const;
 		
 		//setters
 		void setMethod(const std::string& method);

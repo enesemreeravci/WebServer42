@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:12:34 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/04 19:26:49 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/05 21:10:39 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,6 +23,7 @@ class HttpMessage{
 		std::string	_start_line;
 		header_t _header;
 		std::string	_body;
+		header_t _trailer;
 		
 		HttpMessage();
 		HttpMessage(const HttpMessage& other);
@@ -31,7 +32,7 @@ class HttpMessage{
 		virtual ~HttpMessage();
 
 		const std::string& getStartLine() const;
-		const std::map<std::string, std::list<std::string> >& getHeader() const;
+		const header_t& getHeader() const;
         const std::string& getBody() const;
 
 		virtual void setStartLine() = 0;

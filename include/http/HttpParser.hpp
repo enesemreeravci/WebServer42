@@ -2,6 +2,8 @@
 # define HTTP_PARSER_HPP
 
 # include <string>
+# include <bitset>
+# include <list>
 # include <cstdlib>
 # include <algorithm>
 # include <cctype>
@@ -11,21 +13,29 @@
 # include "HttpRequest.hpp"
 # include "HttpResponse.hpp"
 
+enum ParseState {Start_line, Header, Body};
+enum EncodingState {Chunk_size, Chunk_data, Chunk_data_crlf, Chunk_trailers, Complete};
+
+
 class HttpParser{
 	private:
 		size_t _start_line_size_limit;
 		size_t _header_size_limit;
 		size_t _body_size_limit;
+		size_t _chunk_size_limit;
 		size_t _bytes_read;
-
 		size_t _str_pos;
-		std::map<std::string, bool> _parse_state = {{"start-line", false},
-													{"header", false},
-													{"body", false}};
-		std::map<std::string, bool> _encoding_state = { {"chunk-size", false},
-														{"chunk-data", false},
-														{"chunk-data-crlf", false}, 
-														{"chunk-trailers", false}};
+
+		size_t _chunk_size;
+		size_t _chunk_bytes_read;
+
+		std::bitset<3> _parsing_status;
+		std::bitset<5> _encoding_status;
+
+		void setParsingStatus(ParseState state);
+		void setEncodingStatus(EncodingState state);
+		bool checkParsingStatus(ParseState state) const;
+		bool checkEncodingStatus(EncodingState state) const;
 
 		bool isValidMethod(const std::string& method) const;
 		bool isValidTarget(const std::string& target) const;
@@ -44,7 +54,10 @@ class HttpParser{
 		bool extractFieldValue(const std::string& rawData, std::list<std::string>& field_value);
 
 		bool parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header);
+		bool parseChunkSize(std::string& rawData, HttpMessage& msg);
+		bool parseChunkData(std::string& rawData, HttpMessage& msg);
 		bool parseBodyEncoding(std::string& rawData, HttpMessage& msg);
+		bool parseChunkDataCrlf(std::string& rawData, HttpMessage& msg);
 		//bool validateHeader(HttpReq)
 	public:
 		HttpParser();
@@ -54,29 +67,5 @@ class HttpParser{
 		bool parseHeader(std::string& rawData, HttpMessage& msg);
 		bool parseBody(std::string& rawData, HttpMessage& msg);
 };
-
-/*class HttpParser
-{
-	private:
-		bool isValidMethod(const std::string& method) const;
-		bool isValidTarget(const std::string& target) const;
-		bool isValidVersion(const std::string& version) const;
-
-		// instead of calling each of them seperatly, I put them together.
-		// we can invoke only this function and it will validate every cases
-		bool isValidRequest(const std::string& method, 
-							const std::string& target,
-							const std::string& version) const;
-
-	public:
-		// rawData contains the HTTP bytes received from the client
-		// request the existing HTTPRequest objcet that will store parsed values
-		bool parseRequestLine(const std::string& rawData, HttpRequest& request);
-		bool parseHeader(const std::string& headerLine, HttpRequest& request); // processes one header
-		bool parseHeaders(const std::string& rawData, HttpRequest& request); // processes multiple headers
-		// bool parseBody(const std::string& rawData, HttpRequest& request);
-
-		
-};*/
 
 #endif

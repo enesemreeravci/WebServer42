@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/04 18:34:41 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/05 21:08:15 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,14 +14,13 @@
 
 HttpMessage::HttpMessage()
 	: _start_line(NULL)
-	, _header(NULL)
 	, _body(NULL)
 {}
 
 HttpMessage::HttpMessage(const HttpMessage& other)
 	: _start_line(other._start_line)
 	, _header(other._header)
-	, _body(other.body)
+	, _body(other._body)
 {}
 
 HttpMessage& HttpMessage::operator=(const HttpMessage& other){
@@ -39,7 +38,7 @@ const std::string& HttpMessage::getStartLine() const{
 	return _start_line;
 }
 
-const std::map<std::string, std::string>& HttpMessage::getHeader() const{
+const header_t& HttpMessage::getHeader() const{
 	return _header;
 }
 
@@ -47,8 +46,8 @@ const std::string& HttpMessage::getBody() const{
 	return _body;
 }
 
-void HttpMessage::addHeader(const std::string& key, const list<std::string>& value){
-    _headers[key] = value;
+void HttpMessage::addHeader(const std::string& key, const std::list<std::string>& value){
+    _header[key] = value;
 }
 
 void HttpMessage::appendBody(const std::string& str){
