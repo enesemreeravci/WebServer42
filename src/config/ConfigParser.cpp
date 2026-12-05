@@ -64,7 +64,19 @@ std::vector<ServerConfig> ConfigParser::parseFile(const std::string& filePath)
     std::vector<std::string> tokens = tokenize(content);
 
     // after finishin server fix here
-    return std::vector<ServerConfig>();
+    //return std::vector<ServerConfig>();
+    // fixed here
+
+    size_t index  = 0;
+
+    std::vector<ServerConfig> servers;
+    while(index < tokens.size())
+    {
+        servers.push_back(parseServerBlock(tokens, index));
+    }
+    validateConfigs(servers);
+    return servers;
+
 }
 
 void ConfigParser::expectToken(const std::vector<std::string>& tokens, size_t& index, const std::string& expected)
@@ -302,3 +314,42 @@ LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& 
     expectToken(tokens, index, "}");
     return loc;
 } 
+
+void ConfigParser::validateConfigs(const std::vector<ServerConfig>& servers)
+{
+    if (servers.empty())
+        throw std::runtime_error("Config error: no server blocks found");
+
+    for (size_t i = 0; i < servers.size(); ++i)
+    {
+        if (servers[i].port <= 0 || servers[i].port > 65535)
+            throw std::runtime_error("Config error: invalid port number");
+
+        for (size_t j = 0; j < servers[i].locations.size(); ++j)
+        {
+            for (size_t k = j + 1; k < servers[i].locations.size(); ++k)
+            {
+                if (servers[i].locations[j].path == servers[i].locations[k].path)
+                    throw std::runtime_error("Config error: duplicate location path '" + servers[i].locations[j].path + "'");
+            }
+        }
+
+        for (size_t j = i + 1; j < servers.size(); ++j)
+        {
+            if (servers[i].host == servers[j].host && servers[i].port == servers[j].port)
+            {
+                if (servers[i].serverNames.empty() && servers[j].serverNames.empty())
+                    throw std::runtime_error("Config error: duplicate server on same host:port");
+
+                for (size_t a = 0; a < servers[i].serverNames.size(); ++a)
+                {
+                    for (size_t b = 0; b < servers[j].serverNames.size(); ++b)
+                    {
+                        if (servers[i].serverNames[a] == servers[j].serverNames[b])
+                            throw std::runtime_error("Config error: duplicate server_name '" + servers[i].serverNames[a] + "' on same host:port");
+                    }
+                }
+            }
+        }
+    }
+}

@@ -10,7 +10,9 @@ SRCS = src/main.cpp \
 	   src/http/HttpRequest.cpp \
 	   src/http/HttpParser.cpp \
 	   src/cgi/CgiHandler.cpp \
-	   src/utils/Utils.cpp
+	   src/utils/Utils.cpp \
+	   src/config/ServerConfig.cpp \
+	   src/config/ConfigParser.cpp 
 
 OBJS = $(SRCS:.cpp=.o)
 

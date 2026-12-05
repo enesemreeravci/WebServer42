@@ -17,6 +17,7 @@ class ConfigParser
         std::vector<std::string> parseDirectiveArgs(const std::vector<std::string>& tokens, size_t& index);
         LocationConfig parseLocationBlock(const std::vector<std::string>& tokens, size_t& index);
         ServerConfig parseServerBlock(const std::vector<std::string>& tokens, size_t& index);
+        void validateConfigs(const std::vector<ServerConfig>& servers);
     public:
     ConfigParser();
     ~ConfigParser();
