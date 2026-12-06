@@ -27,7 +27,7 @@ class HttpRequest: public HttpMessage{
 		void setBody(const std::string& body);
 
 		//functions
-		void setStartLine() override;
+		virtual void setStartLine();
 };
 
 #endif
