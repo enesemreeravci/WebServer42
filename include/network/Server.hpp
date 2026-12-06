@@ -2,6 +2,7 @@
 #define SERVER_HPP
 
 #include "Client.hpp"
+#include "../config/ServerConfig.hpp"
 
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -17,6 +18,8 @@
 #include <map>
 #include <string>
 #include <cerrno>
+#include <algorithm>
+
 
 class CgiHandler;
 class Client;
@@ -58,12 +61,16 @@ class Server
         bool HandleCgiPipeEvent(size_t index, size_t& monitoredCount);
         bool HandleClientEvent(size_t index, size_t& monitoredCount);
     
+        std::vector<ServerConfig> _configs; // to store the all parsed server blocks
+        std::map<int, int> _listenFdToPort; // to keep track of which listenin socket fd is connected to which port      
     public:
         Server();
         ~Server();
 
         bool setupListeninSocket(int port);
         void run();
+
+        bool initServers(const std::vector<ServerConfig>& configs);
 };
 
 #endif

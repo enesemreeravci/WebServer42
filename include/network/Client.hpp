@@ -12,6 +12,7 @@ class Client
     private:
         CgiHandler* _cgi;
         int _fd; // connected socket descriptor
+        int _serverPort;
         std::string _inputBuffer; // stores recevied request bytes
         std::string _outputBuffer; // stores  response bytes waiting to be sent
         size_t _bytesSent; // tracks how much of the response has been transmitted
@@ -34,6 +35,9 @@ class Client
         bool isResponseQueued() const;
         void markResponseQueued();
         void reset();
+
+        void setServerPort(int port);
+        int getServerPort() const;
 };
 
 #endif

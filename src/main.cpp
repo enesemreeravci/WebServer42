@@ -1,34 +1,40 @@
 #include "../include/network/Server.hpp"
 #include "../include/http/HttpRequest.hpp"
 #include "../include/http/HttpParser.hpp"
-#include <iostream>
 #include "../include/config/ConfigParser.hpp"
+#include <iostream>
 
-int main()
-
+int main(int argc, char **argv)
 {
  
-    
+    if(argc > 2)
+    {
+        std::cerr << "Usage: ./webserv [config_file]" << std::endl;
+        return 1;
+    }
+    std::string configPath = (argc == 2) ? argv[1] : "config/default.conf";
     try
     {
+        Server server;
         ConfigParser parser;
-        std::vector<ServerConfig> configs = parser.parseFile("config/default.conf");
+        std::vector<ServerConfig> configs = parser.parseFile(configPath);
+        std::vector<ServerConfig>::iterator it = configs.begin();
+
+        if(!server.initServers(configs))
+            return 1;
+        while(it != configs.end())
+        {
+            std::cout << "Listening port is: " << it->port << std::endl;
+            ++it;
+        }
+        server.run();
+
     }
     catch (const std::exception& e)
     {
         std::cerr << e.what() << std::endl;
         return 1;
     }
-    // Server server;
 
-    // if(!server.setupListeninSocket(8080))
-    // {
-    //     std::cerr << "Server initialiaztion failed" << std::endl;
-    //     return 1;
-    // }    
-
-    // std::cout << "Server listenin on port 8080" << std::endl;
-
-    // server.run();
     return 0;
 }

@@ -40,6 +40,7 @@ bool Server::setupListeninSocket(int port)
     }
 
     _listenFds.push_back(fd);
+    _listenFdToPort[fd] = port;
 
     struct pollfd pfd;
     pfd.fd = fd;
@@ -78,6 +79,7 @@ void Server::acceptClient(int listenFd)
     }
 
     Client client_obj(client_fd);
+    client_obj.setServerPort(_listenFdToPort[listenFd]);
     if (!_clients.insert(std::make_pair(client_fd, client_obj)).second)
     {
         close(client_fd);
@@ -524,4 +526,25 @@ void Server::run()
             ++i;
         }
     }
+}
+
+bool Server::initServers(const std::vector<ServerConfig>& configs)
+{
+    _configs = configs;
+    std::vector<int> boundPorts;
+    std::vector<ServerConfig>::iterator it = _configs.begin();
+
+
+    while(it != _configs.end())
+    {
+        int port = it->port;
+        if (std::find(boundPorts.begin(), boundPorts.end(), port) == boundPorts.end())
+        {
+            if(setupListeninSocket(port) == false)
+                return false;
+            boundPorts.push_back(port);
+        }
+        ++it;
+    }
+    return true;
 }

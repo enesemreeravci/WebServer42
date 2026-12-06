@@ -1,6 +1,6 @@
 #include "../../include/network/Client.hpp"
 
-Client::Client(int fd) : _cgi(NULL), _fd(fd), _bytesSent(0), _responseQueued(false) {}
+Client::Client(int fd) : _cgi(NULL), _fd(fd), _serverPort(0), _bytesSent(0), _responseQueued(false) {}
 
 Client::~Client()
 {
@@ -69,3 +69,10 @@ void Client::reset()
     _bytesSent = 0;
     _responseQueued = false;
 }
+
+void Client::setServerPort(int port)
+{
+    _serverPort = port;
+}
+
+int Client::getServerPort() const { return _serverPort; }

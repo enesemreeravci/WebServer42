@@ -1,0 +1,41 @@
+#ifndef ROUTER_HPP
+#define ROUTER_HPP
+
+#include "ServerConfig.hpp"
+#include "../http/HttpRequest.hpp"
+#include <vector>
+#include <string>
+
+struct RouteResult
+{
+    const ServerConfig* server;
+    const LocationConfig* location;
+    LocationConfig fallbackLocation;
+    int statusCode;
+    bool isCgi;
+    std::string resolvedPath;
+
+    RouteResult() : server(NULL), location(NULL), statusCode(0), isCgi(false) {}
+};
+
+class Router
+{
+    private:
+        std::string extractPath(const std::string& target) const;
+        std::string stripPort(const std::string& hostHeader) const;
+        bool isMethodAllowed(const LocationConfig& loc, const std::string& method) const;
+        // bool hasCgiExtension(const std::string& path, const std::string& ext) const;
+        // std::string buildFilePath(const LocationConfig& loc, const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const;
+        // const ServerConfig& matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const;
+        // const LocationConfig& matchLocation(const std::vector<LocationConfig>& configs, const std::string& cleanPath) const;
+    
+    public:
+
+        Router();
+        ~Router();
+
+        // RouteResult resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const;
+
+};
+
+#endif

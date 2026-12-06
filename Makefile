@@ -12,8 +12,9 @@ SRCS = src/main.cpp \
 	   src/cgi/CgiHandler.cpp \
 	   src/utils/Utils.cpp \
 	   src/config/ServerConfig.cpp \
-	   src/config/ConfigParser.cpp 
-
+	   src/config/ConfigParser.cpp \
+	   src/config/Router.cpp
+	   
 OBJS = $(SRCS:.cpp=.o)
 
 all: $(NAME)
