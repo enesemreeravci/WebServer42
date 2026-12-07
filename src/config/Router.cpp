@@ -40,3 +40,98 @@ bool Router::isMethodAllowed(const LocationConfig& loc, const std::string& metho
     return false;
 }
 
+// ex : path = /cgi-bin/test.py
+// make sure path ending with .py
+bool Router::hasCgiExtension(const std::string& path, const std::string& ext) const
+{
+    if(ext.empty() || path.size() < ext.size())
+        return false;
+    if(path.substr(path.size() - ext.size()) == ext)
+        return true;
+    return false;
+}
+
+
+// loc.root = "./www" 
+// cleanPath = "/cgi-bin/test.py"
+
+// put them together and return -> "./www/cgi-bin/test.py"
+std::string Router::buildFilePath(const LocationConfig& loc, const std::string& cleanPath) const
+{
+    std::string root = loc.root;
+
+    if(!root.empty() && root[root.size() - 1] == '/')
+    {
+        root.erase(root.size() - 1); // delete the last slash
+    }
+    if(cleanPath.empty() || cleanPath[0] != '/')
+        return root + "/" + cleanPath;
+    return root + cleanPath;
+}
+
+
+
+// port = 8080, hostHeader = "site1.com:8080" -> host = "site1.com"
+// Filter configs by port, match host against serverNames (fallback to first server on that port
+const ServerConfig& Router::matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const
+{
+    std::string host = stripPort(hostHeader); // site1.com:8080 -> site1.com
+
+    const ServerConfig* defaultServer = NULL;
+
+    for(size_t i =0 ; i < configs.size(); ++i)
+    {
+        if(configs[i].port != port)
+            continue;
+        if(defaultServer == NULL)
+            defaultServer = &configs[i];
+        if(!host.empty())
+        {
+            for(size_t j = 0 ; j < configs[i].serverNames.size(); ++j)
+            {
+                if(configs[i].serverNames[j] == host)
+                    return configs[i];
+            }
+        }
+    }
+    if(defaultServer != NULL)
+        return *defaultServer;
+    return configs[0];
+}
+
+// locations: ["/", "/cgi-bin"], cleanPath = "/cgi-bin/test.py"
+// Longest prefix match with boundary check -> returns "/cgi-bin" (or NULL if no match)
+const LocationConfig* Router::matchLocation(const ServerConfig& server, const std::string& cleanPath) const
+{
+    const LocationConfig* bestMatch = NULL;
+    size_t bestLen = 0;
+
+    for(size_t i =0 ; i < server.locations.size(); ++i)
+    {
+        const std::string& locPath = server.locations[i].path;
+
+        if(locPath.empty()) 
+            continue;
+        if(((cleanPath.size() >= locPath.size()) &&
+            (cleanPath.substr(0, locPath.size()) == locPath)
+         && (locPath == "/" || cleanPath.size() == locPath.size() || cleanPath[locPath.size()] == '/')))
+        {
+            if(locPath.size() > bestLen)
+            {
+                bestLen = locPath.size();
+                bestMatch = &server.locations[i];
+            }
+        }
+    }
+    return bestMatch;   
+}
+
+
+RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const
+{
+    RouteResult result;
+    
+    // stop here, make sure getHeaders function returns map. later implement here
+    // request.getHeaders()
+    // std::map 
+}
