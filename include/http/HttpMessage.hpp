@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:12:34 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/05 21:10:39 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/07 20:06:47 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,6 +15,9 @@
 # include <map>
 # include <list>
 # include <string>
+# include <unistd.h>
+# include <fcntl.h>
+# include <exception>
 
 typedef std::map<std::string, std::list<std::string> > header_t;
 
@@ -23,9 +26,11 @@ class HttpMessage{
 		std::string	_start_line;
 		header_t _header;
 		std::string	_body;
+		int _body_fd;
+		unsigned int _instance;
 		header_t _trailer;
 		
-		HttpMessage();
+		HttpMessage(unsigned int instance);
 		HttpMessage(const HttpMessage& other);
 	public:
 		HttpMessage& operator=(const HttpMessage& other);
@@ -34,9 +39,12 @@ class HttpMessage{
 		const std::string& getStartLine() const;
 		const header_t& getHeader() const;
         const std::string& getBody() const;
+		const int& getBodyFd() const;
 
 		virtual void setStartLine() = 0;
 		void addHeader(const std::string& key, const std::list<std::string>& value);
 		void appendBody(const std::string& str);
+		void openBodyFd();
+		void clearBody();
 };
 #endif

@@ -2,7 +2,7 @@ NAME = webserv
 CXX = c++
 CXXFLAGS = -Wall -Wextra -Werror -std=c++98
 
-INCLUDES = -Iinclude -Iinclude/network
+INCLUDES = -Iinclude -Iinclude/network -Iinclude/http
 
 SRCS = src/main.cpp \
 	   src/network/Socket.cpp \

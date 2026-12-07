@@ -1,4 +1,16 @@
-#include "../../include/http/HttpParser.hpp"
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpParser.cpp                                     :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
+/*   Updated: 2026/12/07 21:38:33 by akonstan         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "HttpParser.hpp"
 
 /*
 rawData:
@@ -20,8 +32,8 @@ void HttpParser::setEncodingStatus(EncodingState state){
 	_encoding_status.set(static_cast<size_t>(state));
 }
 
-bool HttpParser::checkBodyParsingProtocol() const{
-	return (_body_parsing_protocol.count() == 1);
+bool HttpParser::checkBodyParsingProtocol(BodyParsingProtocol protocol) const{
+	return (_body_parsing_protocol.test(static_cast<size_t>(protocol)) == 1);
 }
 
 bool HttpParser::checkParsingStatus(ParseState state) const{
@@ -30,6 +42,34 @@ bool HttpParser::checkParsingStatus(ParseState state) const{
 
 bool HttpParser::checkEncodingStatus(EncodingState state) const{
 	return _encoding_status.test(static_cast<size_t>(state));
+}
+
+//Unsupported status_codes should be handled as their x00 parent
+// e.g. 523 is unrecognised so it treats it as a 500 
+bool HttpParser::isValidStatusCode(const std::string& status_code) const{
+	typedef std::string::const_iterator citer_t;
+
+	if (status_code.size() != 3)
+		return false;
+
+	for (citer_t cit = status_code.begin(); cit != status_code.end(); ++cit){
+		if (*cit < '1' || *cit > '5')
+			return false;
+	}
+	return true;
+}
+
+bool HttpParser::isValidReasonPhrase(const std::string& reason_phrase) const{
+	typedef std::string::const_iterator citer_t;
+
+	for (citer_t cit = reason_phrase.begin(); cit != reason_phrase.end(); ++cit){
+		unsigned char c = static_cast<unsigned char>(*cit);
+		bool is_valid = ((c == 9) || (c >= 32 && c <= 126) || (c >= 128));
+
+		if (!is_valid)
+			return false;
+	}
+	return true;
 }
 
 bool HttpParser::isValidMethod(const std::string& method) const{
@@ -60,11 +100,6 @@ bool HttpParser::isValidTarget(const std::string& target) const
 		if(c == '"' || c == '\'' || c == '<' || c == '>')
 			return false;
 	}
-
-	// this can be remove later, i just wanted to limit the target lentgh
-	if(target.length() > 2048)
-		return false;
-	
 	return true;
 }
 
@@ -119,40 +154,65 @@ HttpParser::HttpParser()
 
 HttpParser::~HttpParser(){}
 
-HttpMessageType HttpParser::determineMessageType(const std::string& rawData, HttpMessage& msg){
-	size_t end = rawData.find(' ', 0);
+bool HttpParser::extractStatusCode(const std::string& rawData, HttpResponse& res){
+	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
+		return false;
+
+	size_t end = rawData.find(' ', _str_pos);
+	if (end == std::string::npos)
+		end = rawData.find("\r\n", _str_pos);
+	
 	if (end == std::string::npos)
 		throw (std::exception());
 	
-	const std::string& first_arg = rawData.substr(0, end);
-	
-	if (isValidMethod(first_arg) == true)
-		return Request;
-	else if (isValidVersion(first_arg) == true)
-		return Response;
-	else
-		return Invalid;
-}
-
-bool HttpParser::extractStatusCode(const std::string& rawData, HttpResponse& res){
-
+	std::string status_code = rawData.substr(_str_pos, end - _str_pos);
+	_str_pos = end;
+	if (isValidStatusCode(status_code) == false)
+		throw (std::exception());
+	res.setStatusCode(status_code);
+	return true;
 }
 
 bool HttpParser::extractReasonPhrase(const std::string& rawData, HttpResponse& res){
+	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
+		return false;
 
+	size_t end = rawData.find("\r\n");
+	if (end == std::string::npos)
+		throw(std::exception());
+
+	if (_str_pos == end){
+		_str_pos = end + 2;
+		return true;
+	}
+	_str_pos += 1;
+
+	std::string reason_phrase = rawData.substr(_str_pos, end - _str_pos);
+	_str_pos = end + 2;
+	if (isValidReasonPhrase(reason_phrase) == false)
+		throw (std::exception());
+	res.setReasonPhrase(reason_phrase);
+	return true;
 }
 
-bool HttpParser::parseStatusLine(std::string& rawData, HttpResponse& res){
+bool HttpParser::extractVersion(const std::string& rawData, HttpResponse& res){
+	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
+		return false;
 
-}
-
-bool HttpParser::parseStartLine(std::string& rawData, HttpMessage& msg){
-
+	size_t end = rawData.find(' ', _str_pos);
+	if (end == std::string::npos)
+		return false;
+	
+	std::string version = rawData.substr(_str_pos, end - _str_pos);
+	_str_pos = end + 1;
+	if (isValidVersion(version) == false)
+		throw (std::exception());
+	res.setVersion(version);
+	return true;
 }
 
 bool HttpParser::extractMethod(const std::string& rawData, HttpRequest&  req){
-	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' '
-		|| std::isprint(rawData[_str_pos]) == 0)
+	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
 		return false;
 	
 	size_t end = rawData.find(' ', _str_pos);
@@ -165,13 +225,11 @@ bool HttpParser::extractMethod(const std::string& rawData, HttpRequest&  req){
 		req.setMethod(method);
 		return true;
 	}
-
 	return false;
 }
 
 bool HttpParser::extractTarget(const std::string& rawData, HttpRequest& req){
-	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' '
-		|| std::isprint(rawData[_str_pos]) == 0)
+	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
 		return false;
 
 	size_t end = rawData.find(' ', _str_pos);
@@ -184,31 +242,11 @@ bool HttpParser::extractTarget(const std::string& rawData, HttpRequest& req){
 		req.setTarget(target);
 		return true;
 	}
-
-	return false;
-}
-
-bool HttpParser::extractVersion(const std::string& rawData, HttpResponse& res){
-	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' '
-		|| std::isprint(rawData[_str_pos]) == 0)
-		return false;
-
-	size_t end = rawData.find("\r\n", _str_pos);
-	if (end == std::string::npos)
-		return false;
-	
-	std::string version = rawData.substr(_str_pos, end - _str_pos);
-	_str_pos = end + 2;
-	if (isValidVersion(version) == true){
-		res.setVersion(version);
-		return true;
-	}
 	return false;
 }
 
 bool HttpParser::extractVersion(const std::string& rawData, HttpRequest& req){
-	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' '
-		|| std::isprint(rawData[_str_pos]) == 0)
+	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
 		return false;
 
 	size_t end = rawData.find("\r\n", _str_pos);
@@ -223,6 +261,44 @@ bool HttpParser::extractVersion(const std::string& rawData, HttpRequest& req){
 	}
 
 	return false;
+}
+
+HttpMessageType HttpParser::determineMessageType(const std::string& rawData){
+	size_t end = rawData.find(' ', 0);
+	if (end == std::string::npos)
+		throw (std::exception());
+	
+	const std::string& first_arg = rawData.substr(0, end);
+	
+	if (isValidMethod(first_arg) == true)
+		return Request;
+	else if (isValidVersion(first_arg) == true)
+		return Response;
+	else
+		return Invalid;
+}
+
+bool HttpParser::parseStatusLine(std::string& rawData, HttpResponse& res){
+	if (checkParsingStatus(Start_line) == true)
+		return true;
+	
+	size_t cr_lf = rawData.find("\r\n");
+	if (cr_lf == std::string::npos){
+		if (rawData.size() >= _start_line_size_limit)
+			throw (std::exception()); //protection against ram filling attack
+		return false;
+	}
+
+	if (!extractVersion(rawData, res) 
+		|| !extractStatusCode(rawData, res) 
+		|| !extractReasonPhrase(rawData, res))
+		throw(std::exception());
+	
+	res.setStartLine();
+	rawData.erase(0, cr_lf + 2);
+	_str_pos = 0;
+	setParsingStatus(Start_line);
+	return true;
 }
 
 bool HttpParser::parseRequestLine(std::string& rawData, HttpRequest& req){
@@ -245,6 +321,24 @@ bool HttpParser::parseRequestLine(std::string& rawData, HttpRequest& req){
 		return true;
 	}
 	return false;
+}
+
+bool HttpParser::parseStartLine(std::string& rawData, HttpMessage& msg){
+	if (checkParsingStatus(Complete) == true 
+		|| checkParsingStatus(Start_line) == true)
+		return (true);
+
+	switch (determineMessageType(rawData)){
+		case Response:
+			parseStatusLine(rawData, dynamic_cast<HttpResponse&>(msg));
+			break;
+		case Request:
+			parseRequestLine(rawData, dynamic_cast<HttpRequest&>(msg));
+			break;
+		case Invalid:
+			throw(std::exception());
+	}
+	return true;
 }
 
 bool HttpParser::extractFieldName(const std::string& rawData, std::string& field_name){
@@ -332,37 +426,6 @@ bool HttpParser::extractFieldValue(const std::string& rawData, std::list<std::st
 	return true;
 }
 
-//Need to add header field length limits, to cover vulnerability from insanely long header attacks
-//We only check in the header in case we don't find the cr lf. Recv already has
-// a layer of protection by reading the data received in chunks
-bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
-	if (checkParsingStatus(Header) == true)
-		return true;
-	if (checkParsingStatus(Start_line) == false || _str_pos >= rawData.size())
-		return false;
-
-	size_t header_end = rawData.find("\r\n\r\n", _str_pos);
-	if (header_end == std::string::npos){
-		if (rawData.size() >= _header_size_limit)
-			throw (std::exception());
-		return false;
-	}
-	
-	while (_str_pos < header_end){
-		std::string field_name;
-		std::list<std::string> field_value;
-
-		if (!extractFieldName(rawData, field_name) ||
-			!extractFieldValue(rawData, field_value))
-			return false;
-		msg.addHeader(field_name, field_value);
-	}
-	rawData.erase(0, header_end + 4);
-	_str_pos = 0;
-	setParsingStatus(Header);
-	return true;
-}
-
 bool HttpParser::validateHostField(std::list<std::string>& value){
 	if (value.size() != 1)
 		throw(std::exception());
@@ -380,7 +443,7 @@ bool HttpParser::validateContentLengthField(std::list<std::string>& value){
 			throw (std::exception());
 	}
 	setBodyParsingProtocol(Content_length);
-	if (checkBodyParsingProtocol() == false)
+	if (checkBodyParsingProtocol(Transfer_encoding) == true)
 		throw (std::exception());
 	return true;
 }
@@ -392,7 +455,7 @@ bool HttpParser::validateTransferEncodingField(std::list<std::string>& value){
 	if (value.front() != "chunked")
 		throw(std::exception());
 	setBodyParsingProtocol(Transfer_encoding);
-	if (checkBodyParsingProtocol() == false);
+	if (checkBodyParsingProtocol(Content_length) == true);
 		throw (std::exception());
 	return true;
 }
@@ -437,18 +500,58 @@ bool HttpParser::validateHeader(header_t& header){
 		else if (key =="expect")
 			validateExpectField(value);
 	}
-	if (checkBodyParsingProtocol() == false)
-		throw (std::exception());
+	if (checkBodyParsingProtocol(Content_length) == false
+		&& checkBodyParsingProtocol(Transfer_encoding) == false)
+		setParsingStatus(Body);
+	return true;
+}
+
+//Need to add header field length limits, to cover vulnerability from insanely long header attacks
+//We only check in the header in case we don't find the cr lf. Recv already has
+// a layer of protection by reading the data received in chunks
+bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
+	if (checkParsingStatus(Header) == true)
+		return true;
+	if (checkParsingStatus(Start_line) == false || _str_pos >= rawData.size())
+		return false;
+
+	size_t header_end = rawData.find("\r\n\r\n", _str_pos);
+	if (header_end == std::string::npos){
+		if (rawData.size() >= _header_size_limit)
+			throw (std::exception());
+		if (rawData.find("\r\n", _str_pos) == 0){
+			setParsingStatus(Header);
+			setParsingStatus(Body);
+			setParsingStatus(Complete);
+			rawData.erase();
+			return true;
+		}
+		return false;
+	}
+	
+	while (_str_pos < header_end){
+		std::string field_name;
+		std::list<std::string> field_value;
+
+		if (!extractFieldName(rawData, field_name) ||
+			!extractFieldValue(rawData, field_value))
+			return false;
+		msg.addHeader(field_name, field_value);
+	}
+	rawData.erase(0, header_end + 4);
+	_str_pos = 0;
+	setParsingStatus(Header);
+	return true;
 }
 
 bool HttpParser::parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header){
-	if (checkParsingStatus(Body) == true)
-		return true;
-
-	size_t content_length = std::atoll((header.at("CONTENT-LENGTH").front().c_str()));
+	size_t content_length = std::atoll((header.at("content-length").front().c_str()));
 		
 	if (content_length > _body_size_limit)
 		throw (std::exception());
+	
+	if (content_length > RAM_LIMIT)
+		msg.openBodyFd();
 		
 	size_t bytes_remaining = content_length - _bytes_read;
 	if (bytes_remaining == 0){
@@ -526,6 +629,10 @@ bool HttpParser::parseChunkSize(std::string& rawData, HttpMessage& msg){
 	
 	extractHex(hex_str);
 	setEncodingStatus(Chunk_size);
+	if (_chunk_size == 0){
+		setEncodingStatus(Chunk_data);
+		setEncodingStatus(Chunk_data_crlf);
+	}
 	rawData.erase(0, size_line_end + 2);
 	return true;
 }
@@ -564,7 +671,7 @@ bool HttpParser::parseChunkDataCrlf(std::string& rawData, HttpMessage& msg){
 	_chunk_bytes_read += 2;
 	_bytes_read += 2;
 	rawData.erase(0, 2);
-	setEncodingStatus(Chunk_data_crlf);
+	_encoding_status.reset();
 	return true;
 }
 
@@ -585,15 +692,18 @@ bool HttpParser::parseChunkTrailer(std::string& rawData, HttpMessage& msg){
 		setEncodingStatus(Chunk_trailers);
 		return true;
 	}
-
+	_bytes_read += rawData.size();
 	rawData.erase(0, trailer_end + 2);
 	return false;
 }
 
 bool HttpParser::parseBodyEncoding(std::string& rawData, HttpMessage& msg){
-	if (checkParsingStatus(Body) == true)
-		return false;
-
+	if (msg.getBodyFd() == -1 && _bytes_read > RAM_LIMIT){
+		msg.openBodyFd();
+		msg.appendBody(msg.getBody());
+		msg.clearBody();
+	}
+	
 	parseChunkSize(rawData, msg);
 	parseChunkData(rawData, msg);
 	parseChunkDataCrlf(rawData, msg);
@@ -609,25 +719,25 @@ bool HttpParser::parseBody(std::string& rawData, HttpMessage& msg)
 {
 	if (checkParsingStatus(Header) == false)
 		return false;
-	if (checkParsingStatus(Body) == true)
+	if (checkParsingStatus(Complete) == true || checkParsingStatus(Body) == true)
 		return true;
 
 	header_t header = msg.getHeader();
 
-	if (header.find("CONTENT-LENGTH") != header.end())
+	if (checkBodyParsingProtocol(Content_length) == true)
 		parseBodyLength(rawData, msg, header);
-	else if (header.find("TRANSFER-ENCODING") != header.end())
+	else if (checkBodyParsingProtocol(Transfer_encoding) == true)
 		parseBodyEncoding(rawData, msg);
 
 	setParsingStatus(Complete);
 	return true;
 }
 
-bool HttpParser::parseHttpRequest(std::string& rawData, HttpRequest& req){
+bool HttpParser::parseHttpMessage(std::string& rawData, HttpMessage& msg){
+	parseStartLine(rawData, msg);
+	parseHeader(rawData, msg);
+	parseBody(rawData, msg);
 	if (checkParsingStatus(Complete) == true)
 		return true;
-	
-	parseRequestLine(rawData, req);
-	parseHeader(rawData, req);
-	parseBody(rawData, req);
+	return false;
 }

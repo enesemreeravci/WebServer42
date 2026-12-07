@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpRequest.hpp                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/07 16:03:57 by akonstan          #+#    #+#             */
+/*   Updated: 2026/12/07 19:38:11 by akonstan         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #ifndef HTTP_REQUEST_HPP
 # define HTTP_REQUEST_HPP
 
@@ -12,7 +24,7 @@ class HttpRequest: public HttpMessage{
 		std::string _target;
 		std::string _version; 
 	public:
-		HttpRequest();
+		HttpRequest(unsigned int instance);
 		~HttpRequest();    
 
 		//getters
@@ -24,7 +36,6 @@ class HttpRequest: public HttpMessage{
 		void setMethod(const std::string& method);
 		void setTarget(const std::string& target);
 		void setVersion(const std::string& version);
-		void setBody(const std::string& body);
 
 		//functions
 		virtual void setStartLine();

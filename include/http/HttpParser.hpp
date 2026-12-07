@@ -1,8 +1,23 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   HttpParser.hpp                                     :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
+/*   Updated: 2026/12/07 21:36:21 by akonstan         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #ifndef HTTP_PARSER_HPP
 # define HTTP_PARSER_HPP
-
+# ifndef RAM_LIMIT
+#  define RAM_LIMIT 65536
+# endif
 # include <string>
 # include <bitset>
+# include <fcntl.h>
 # include <list>
 # include <iterator>
 # include <limits>
@@ -40,10 +55,13 @@ class HttpParser{
 		void setParsingStatus(ParseState state);
 		void setEncodingStatus(EncodingState state);
 
-		bool checkBodyParsingProtocol() const;
+		bool checkBodyParsingProtocol(BodyParsingProtocol protocol) const;
 		bool checkParsingStatus(ParseState state) const;
 		bool checkEncodingStatus(EncodingState state) const;
 
+		bool isValidStatusCode(const std::string& status_code) const;
+		bool isValidReasonPhrase(const std::string& reason_phrase) const;
+		
 		bool isValidMethod(const std::string& method) const;
 		bool isValidTarget(const std::string& target) const;
 		bool isValidVersion(const std::string& version) const;
@@ -54,7 +72,6 @@ class HttpParser{
 		bool isHttpWhitespace(const unsigned char& c) const;
 		void toLower(std::string& str);
 
-		HttpMessageType determineMessageType(const std::string& rawData, HttpMessage& msg);
 		bool extractStatusCode(const std::string& rawData, HttpResponse& res);
 		bool extractReasonPhrase(const std::string& rawData, HttpResponse& res);
 		bool extractVersion(const std::string& rawData, HttpResponse& res);
@@ -62,6 +79,11 @@ class HttpParser{
 		bool extractMethod(const std::string& rawData, HttpRequest& req);
 		bool extractTarget(const std::string& rawData, HttpRequest& req);
 		bool extractVersion(const std::string& rawData, HttpRequest& req);
+
+		HttpMessageType determineMessageType(const std::string& rawData);
+		bool parseStatusLine(std::string& rawData, HttpResponse& res);
+		bool parseRequestLine(std::string& rawData, HttpRequest& req);
+		bool parseStartLine(std::string& rawData, HttpMessage& msg);
 
 		bool extractFieldName(const std::string& rawData, std::string& field_name);
 		bool extractFieldValue(const std::string& rawData, std::list<std::string>& field_value);
@@ -74,6 +96,7 @@ class HttpParser{
 		bool validateExpectField(std::list<std::string>& value);
 
 		bool validateHeader(header_t& header);
+		bool parseHeader(std::string& rawData, HttpMessage& msg);
 
 		bool parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header);
 		bool extractHex(std::string& hex_str);
@@ -82,17 +105,13 @@ class HttpParser{
 		bool parseBodyEncoding(std::string& rawData, HttpMessage& msg);
 		bool parseChunkDataCrlf(std::string& rawData, HttpMessage& msg);
 		bool parseChunkTrailer(std::string& rawData, HttpMessage& msg);
+		bool parseBody(std::string& rawData, HttpMessage& msg);
 
 	public:
 		HttpParser();
 		~HttpParser();
 		
-		bool parseStartLine(std::string& rawData, HttpMessage& msg);
-		bool parseStatusLine(std::string& rawData, HttpResponse& res);
-		bool parseRequestLine(std::string& rawData, HttpRequest& req);
-		bool parseHeader(std::string& rawData, HttpMessage& msg);
-		bool parseBody(std::string& rawData, HttpMessage& msg);
-		bool parseHttpRequest(std::string& rawData, HttpRequest& req);
+		bool parseHttpMessage(std::string& rawData, HttpMessage& msg);
 };
 
 #endif
