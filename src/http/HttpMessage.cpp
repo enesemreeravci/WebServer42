@@ -6,15 +6,15 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/07 20:07:23 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/08 20:19:24 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "http/HttpMessage.hpp"
 
 HttpMessage::HttpMessage(unsigned int instance)
-	: _start_line(NULL)
-	, _body(NULL)
+	: _start_line("")
+	, _body("")
 	, _body_fd(-1)
 	, _instance(instance)
 {}
@@ -46,8 +46,31 @@ const std::string& HttpMessage::getStartLine() const{
 	return _start_line;
 }
 
-const header_t& HttpMessage::getHeader() const{
+header_t& HttpMessage::getHeader(){
 	return _header;
+}
+
+const std::string HttpMessage::getHeaderStr() const{
+	std::string header_str;
+
+	typedef std::list<std::string>::const_iterator list_citer_t;
+	typedef header_t::const_iterator map_citer_t;
+
+	for (map_citer_t mcit = _header.begin(); mcit != _header.end(); ++mcit){
+		std::string cur_field = "";
+		const std::string& field_name = mcit->first;
+		const std::list<std::string>& field_values = mcit->second;
+		cur_field.append(field_name);
+		cur_field += ": ";
+
+		for (list_citer_t lcit = field_values.begin(); lcit != field_values.end(); ++lcit){
+			cur_field.append(*lcit);
+			if (*lcit != *field_values.rbegin())
+				cur_field.append(",");
+		}
+		header_str.append(cur_field + "\n");
+	}
+	return header_str;
 }
 
 const std::string& HttpMessage::getBody() const{
@@ -58,8 +81,10 @@ const int& HttpMessage::getBodyFd() const{
 	return _body_fd;
 }
 
-void HttpMessage::addHeader(const std::string& key, const std::list<std::string>& value){
-    _header[key] = value;
+void HttpMessage::addHeader(const std::string& key, const std::list<std::string>& value)
+{
+    std::list<std::string>& values = _header[key];
+    values.insert(values.end(), value.begin(), value.end());
 }
 
 void HttpMessage::appendBody(const std::string& str){
@@ -86,6 +111,7 @@ void HttpMessage::openBodyFd(){
 		throw(std::exception());
 	else
 		unlink(filename.c_str());
+	std::cout << "Opened bodyfd\n";
 }
 
 void HttpMessage::clearBody(){

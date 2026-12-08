@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:57 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/07 19:38:11 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/08 20:05:09 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,7 +15,6 @@
 
 # include <iostream>
 # include <string>
-# include <map>
 # include "HttpMessage.hpp"
 
 class HttpRequest: public HttpMessage{
@@ -41,4 +40,5 @@ class HttpRequest: public HttpMessage{
 		virtual void setStartLine();
 };
 
+std::ostream& operator<<(std::ostream& os, const HttpRequest& req);
 #endif

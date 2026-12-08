@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:23:31 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/07 13:55:58 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/08 18:58:42 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,7 +21,7 @@ class HttpResponse: public HttpMessage{
 		std::string _status_code;
 		std::string _reason_phrase;
 	public:
-		HttpResponse();
+		HttpResponse(unsigned int instance);
 		~HttpResponse();
 
 		const std::string& getVersion() const;

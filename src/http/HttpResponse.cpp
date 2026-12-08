@@ -6,13 +6,15 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 13:54:59 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/07 14:19:29 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/08 18:59:00 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpResponse.hpp"
 
-HttpResponse::HttpResponse(){}
+HttpResponse::HttpResponse(unsigned int instance)
+	: HttpMessage(instance)
+{}
 
 HttpResponse::~HttpResponse(){}
 

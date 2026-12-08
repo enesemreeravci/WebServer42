@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/07 21:36:21 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/08 19:22:53 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,7 +22,6 @@
 # include <iterator>
 # include <limits>
 # include <cstdlib>
-# include <algorithm>
 # include <cctype>
 # include <exception>
 # include <iostream>
@@ -100,18 +99,30 @@ class HttpParser{
 
 		bool parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header);
 		bool extractHex(std::string& hex_str);
-		bool parseChunkSize(std::string& rawData, HttpMessage& msg);
+		bool parseChunkSize(std::string& rawData);
 		bool parseChunkData(std::string& rawData, HttpMessage& msg);
 		bool parseBodyEncoding(std::string& rawData, HttpMessage& msg);
-		bool parseChunkDataCrlf(std::string& rawData, HttpMessage& msg);
-		bool parseChunkTrailer(std::string& rawData, HttpMessage& msg);
+		bool parseChunkDataCrlf(std::string& rawData);
+		bool parseChunkTrailer(std::string& rawData);
 		bool parseBody(std::string& rawData, HttpMessage& msg);
 
 	public:
 		HttpParser();
+		HttpParser(size_t start_line_sl, size_t header_sl, size_t body_sl, size_t chunk_sl);
 		~HttpParser();
 		
 		bool parseHttpMessage(std::string& rawData, HttpMessage& msg);
+		class parserException: public std::exception{
+			private:
+				std::string _value;
+			public:
+				parserException(const char* value): _value(value){};
+				~parserException() throw() {};
+				
+				const char* what() const throw(){
+					return _value.c_str();
+				}
+		};
 };
 
 #endif

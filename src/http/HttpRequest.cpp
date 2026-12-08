@@ -30,3 +30,10 @@ void HttpRequest::setVersion(const std::string& version)
 void HttpRequest::setStartLine(){
 	_start_line = _method + " " + _target + " " + _version;
 }
+
+std::ostream& operator<<(std::ostream& os, const HttpRequest& req){
+    os << req.getStartLine() << '\n'
+       << req.getHeaderStr()
+       << req.getBody() << '\n';
+    return os;
+}
