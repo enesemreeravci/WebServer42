@@ -12,6 +12,8 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include "../config/Router.hpp"
+#include "../http/HttpRequest.hpp"
 
 enum ReapResult
 {
@@ -50,6 +52,8 @@ class CgiHandler
         bool isCancelRequested() const;
         bool writeToStdin();
         bool readFromStdout();
+
+        static std::vector<std::string> buildEnv(const HttpRequest& request, const RouteResult& route);
 
         // getters and setters
         pid_t getPid() const;

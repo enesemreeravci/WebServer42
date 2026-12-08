@@ -279,3 +279,88 @@ bool CgiHandler::startProcess(const std::string& scriptPath,
     }
     return true;
 }
+
+std::vector<std::string> CgiHandler::buildEnv(const HttpRequest& request, const RouteResult& route)
+{
+    std::vector<std::string> env;
+
+    // add the main env var such as
+    env.push_back("GATEWAY_INTERFACE=CGI/1.1");
+    env.push_back("SERVER_SOFTWARE=webserv/1.0");
+    env.push_back("SERVER_PROTOCOL=" + (request.getVersion().empty() ? "HTTP/1.1" : request.getVersion()));
+    env.push_back("REQUEST_METHOD=" + request.getMethod());
+
+    std::string cleanPath;
+    std::string queryString;
+    const std::string& target = request.getTarget();
+    size_t questionMarkPos = target.find('?');
+    if(questionMarkPos != std::string::npos)
+    {
+        cleanPath = target.substr(0, questionMarkPos);
+        queryString = target.substr(questionMarkPos + 1);
+    }
+    else
+    {
+        cleanPath = target;
+        queryString = "";
+    }
+    env.push_back("QUERY_STRING="+ queryString);
+    env.push_back("SCRIPT_NAME=" + cleanPath);
+    env.push_back("PATH_INFO=" + cleanPath);
+    env.push_back("SCRIPT_FILENAME=" + route.resolvedPath);
+
+    // sever port and content_length
+    
+    
+    // HERE I ASSUMED WE HAVE STILL SAME FUNCTION NAMES, LATER WE CAN UPDATE HERE BASED ON CURRENT FUNCTION NAMES
+    std::string strPort =  Utils::toString(route.server->port);
+    env.push_back("SERVER_PORT=" + strPort);
+    if(!request.getBody().empty())
+    {
+        int sizeOfBody = request.getBody().size();
+        std::string lenStr = Utils::toString(sizeOfBody);
+        env.push_back("CONTENT_LENGTH=" + lenStr);
+    }   
+
+    // all http headers will convert to HTTP_*
+
+    const header_t& headers = request.getHeader();
+
+    for(header_t::const_iterator it = headers.begin(); it != headers.end(); ++it)
+    {
+        if(it->second.empty())
+            continue;
+
+        std::string value = it->second.front();
+        std::string upperKey = it->first;
+
+        for(size_t i = 0; i < upperKey.size(); ++i)
+        {
+            if(upperKey[i] == '-')
+                upperKey[i] = '_';
+            else
+                upperKey[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(upperKey[i])));       
+            
+        }
+
+        if(upperKey == "CONTENT_TYPE")
+        {
+            env.push_back("CONTENT_TYPE=" + value);
+        }
+        else if(upperKey == "CONTENT_LENGTH")
+        {
+            // we already did above so skip
+            continue;
+        }
+        else
+        {
+            if(upperKey == "HOST")
+            {
+                env.push_back("SERVER_NAME=" + value);
+            }
+            env.push_back("HTTP_" + upperKey + "=" + value);
+        }
+    }
+    
+    return env;
+}

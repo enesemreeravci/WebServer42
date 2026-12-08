@@ -21,7 +21,7 @@ namespace Utils
 
     std::string extractDirectory(const std::string& path);
     std::string extractFilename(const std::string& path);
-
+    std::string toString(int value);
     // add other helper here for http and configs and routers
 }
 

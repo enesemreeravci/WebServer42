@@ -116,15 +116,39 @@ bool Server::readClient(size_t index)
         std::cout.write(buffer, bytesReceived);
         std::cout << std::endl;
         // it->first gives us client's FD(int)
-        // it->second gives us exisiting Client object
-        it->second.appendInput(buffer, bytesReceived); // accumulates recevied bytes from multiple recv() calls
-        const std::string& input =  it->second.getInputBuffer(); // get the accumalted inputbuffer
+        // it->second gives us existing Client object
+        it->second.appendInput(buffer, bytesReceived); // accumulates received bytes from multiple recv() calls
+        const std::string& input = it->second.getInputBuffer(); // get the accumulated input buffer
+
+        // =========================================================================
+        // TODO [HTTP INTEGRATION POINT]: Replace temporary header check & blocks below
+        //
+        // 1. Feed incoming bytes to HttpParser (stored per Client):
+        //    - If parser detects syntax/protocol error -> build 400 HttpResponse & queueResponse()
+        //    - If request is incomplete (headers or Content-Length/chunked body still pending) -> return true (wait for next poll)
+        //
+        // 2. Once HttpRequest is complete (and !it->second.isResponseQueued()):
+        //    RouteResult route = _router.resolve(_configs, it->second.getServerPort(), request);
+        //
+        // 3. Handle routing pre-checks (statusCode != 0):
+        //    - 301/302: build redirect HttpResponse with Location header
+        //    - 405/413: build error HttpResponse using route.server->errorPages
+        //
+        // 4. Dispatch request:
+        //    - If (route.isCgi):
+        //        Build dynamic env vars from request + route, then call startCgiForClient(...)
+        //    - Else (static GET / POST upload / DELETE):
+        //        Pass request + route to static file handler to build HttpResponse
+        //
+        // 5. Serialize HttpResponse -> queueResponse(index, rawResponse) & it->second.markResponseQueued()
+        // =========================================================================
+
         size_t position = input.find("\r\n\r\n"); // search for the end of HTTP headers
         if (position != std::string::npos && !it->second.isResponseQueued())
         {
             std::cout << "HTTP header terminator found" << std::endl;
 
-            // GEÇİCİ CGI TEST BLOĞU
+            // TEMPORARY CGI TEST BLOCK (will be replaced by step 4 above)
             if (input.find("GET /cgi-bin/test.py") != std::string::npos && it->second.getCgi() == NULL)
             {
                 std::vector<std::string> envVars;
@@ -133,17 +157,15 @@ bool Server::readClient(size_t index)
                 envVars.push_back("SERVER_PROTOCOL=HTTP/1.1");
                 envVars.push_back("GATEWAY_INTERFACE=CGI/1.1");
 
-                // Not: startProcess içinde chdir("./www/cgi-bin") yapıldığı için
-                // python3'e script adı olarak "test.py" veya tam yol verilmeli.
-               std::cout << "[DEBUG] CGI bloguna girildi!" << std::endl;
-                    if (startCgiForClient(client_fd, "www/cgi-bin/test.py", "/usr/bin/python3", envVars, ""))
-                    {
-                        return true;
-                    }
-                    std::cout << "[DEBUG] startCgiForClient FALSE dondu!" << std::endl;
-            
+                std::cout << "[DEBUG] CGI bloguna girildi!" << std::endl;
+                if (startCgiForClient(client_fd, "www/cgi-bin/test.py", "/usr/bin/python3", envVars, ""))
+                {
+                    return true;
+                }
+                std::cout << "[DEBUG] startCgiForClient FALSE dondu!" << std::endl;
             }
 
+            // TEMPORARY FIXED RESPONSE BLOCK (will be replaced by steps 3-5 above)
             const std::string fixedHttpResponse =
                         "HTTP/1.1 200 OK\r\n"
                         "Content-Type: text/plain\r\n"
@@ -177,7 +199,6 @@ bool Server::readClient(size_t index)
         perror("Recv");
         return false;
     }
-    
 }
 
 void Server::removeClient(size_t index)

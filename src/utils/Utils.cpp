@@ -47,3 +47,11 @@ std::string Utils::extractFilename(const std::string& path)
     
     return path.substr(lastSlash + 1);
 }
+
+template<typename T>
+std::string Utils::toString(const T& value)
+{
+    std::ostringstream oss;
+    oss << value;
+    return oss.str();
+}

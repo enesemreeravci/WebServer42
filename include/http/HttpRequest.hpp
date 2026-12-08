@@ -4,7 +4,9 @@
 #include <iostream>
 #include <string>
 #include <map>
+#include <list>
 
+typedef std::map<std::string, std::list<std::string> > header_t;
 class HttpRequest
 {
     private:
@@ -17,8 +19,12 @@ class HttpRequest
     public:
         HttpRequest();
         ~HttpRequest();    
+        // just to prevent my local warnings.
+        // http part will merge from parsing branch
 
         //getters
+        
+        const header_t& getHeader() const;
         const std::string& getMethod() const;
         const std::string& getTarget() const;
         const std::string& getVersion() const;

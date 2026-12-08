@@ -130,8 +130,54 @@ const LocationConfig* Router::matchLocation(const ServerConfig& server, const st
 RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const
 {
     RouteResult result;
+
+    // based on the current http part std::map is designed like this 
+    // typedef std::map<std::string, std::list<std::string> > header_t;
+    // it is time to merge them I guess   
+
+
+    // TODO: Once HttpResponse status codes/enum are finalized,
+    // map these status codes (301, 302, 405, 413) to HttpResponse's status type.
+    const header_t& headers = request.getHeader();
+    std::string hostHeader = "";
+
+    header_t::const_iterator it = headers.find("Host");
+
+    if(it == headers.end()) 
+        it = headers.find("host");
+    if(it != headers.end() && !it->second.empty())
+        hostHeader = it->second.front();
+
+    const ServerConfig& server = matchServer(configs, port, hostHeader);
+    result.server = &server;
+
+    std::string cleanPath = extractPath(request.getTarget());
+    const LocationConfig* loc = matchLocation(server, cleanPath);
+    if(loc == NULL)
+    {
+        result.fallbackLocation.root = server.root;
+        result.fallbackLocation.index = server.index;
+        loc = &result.fallbackLocation;
+    }
+    result.location = loc;
     
-    // stop here, make sure getHeaders function returns map. later implement here
-    // request.getHeaders()
-    // std::map 
+    if(loc->redirectCode != 0)
+    {
+        result.statusCode = loc->redirectCode;
+        return result;
+    }
+    if(!isMethodAllowed(*loc, request.getMethod()))
+    {
+        result.statusCode = 405;
+        return result;
+    }
+    if(request.getBody().size() > server.clientMaxBodySize)
+    {
+        result.statusCode = 413; 
+        return result;
+    }
+
+    result.resolvedPath = buildFilePath(*loc, cleanPath);
+    result.isCgi = hasCgiExtension(cleanPath, loc->cgiExt);
+    return result;
 }

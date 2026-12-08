@@ -12,6 +12,7 @@ struct RouteResult
     const LocationConfig* location;
     LocationConfig fallbackLocation;
     int statusCode;
+    // 0 = OK/proceed; TODO: align with HttpResponse status enum once finalized
     bool isCgi;
     std::string resolvedPath;
 
