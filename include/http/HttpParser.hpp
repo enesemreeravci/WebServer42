@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 19:22:53 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/09 17:28:31 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -28,7 +28,9 @@
 # include "HttpMessage.hpp"
 # include "HttpRequest.hpp"
 # include "HttpResponse.hpp"
+# include "HttpRequestTarget.hpp"
 
+enum RequestTargetType {Origin_form, Absolute_form, Invalid_form};
 enum HttpMessageType {Request, Response, Invalid};
 enum BodyParsingProtocol {Content_length, Transfer_encoding};
 enum ParseState {Start_line, Header, Body, Complete};
@@ -61,8 +63,10 @@ class HttpParser{
 		bool isValidStatusCode(const std::string& status_code) const;
 		bool isValidReasonPhrase(const std::string& reason_phrase) const;
 		
+		bool isValidOriginForm(std::string& target, HttpRequest& req);
+		bool isValidAbsoluteForm(std::string& target, HttpRequest& req);
 		bool isValidMethod(const std::string& method) const;
-		bool isValidTarget(const std::string& target) const;
+		bool isValidTarget(std::string& target, HttpRequest& req);
 		bool isValidVersion(const std::string& version) const;
 
 		bool isToken(const unsigned char& c) const;
@@ -76,6 +80,9 @@ class HttpParser{
 		bool extractVersion(const std::string& rawData, HttpResponse& res);
 
 		bool extractMethod(const std::string& rawData, HttpRequest& req);
+		RequestTargetType determieTargetForm(const std::string& target);
+		bool extractOriginForm(const std::string& target, HttpRequest& req);
+		bool extractAbsoluteForm(const std::string& target, HttpRequest& req);
 		bool extractTarget(const std::string& rawData, HttpRequest& req);
 		bool extractVersion(const std::string& rawData, HttpRequest& req);
 

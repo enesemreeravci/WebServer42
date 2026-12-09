@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 23:48:46 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/09 19:35:34 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -76,7 +76,19 @@ bool HttpParser::isValidMethod(const std::string& method) const{
 	return (method == "GET" || method == "POST" || method == "DELETE");
 }
 
-bool HttpParser::isValidTarget(const std::string& target) const
+bool HttpParser::isValidOriginForm(std::string& target, HttpRequest& req){
+
+}
+
+bool HttpParser::isValidAbsoluteForm(std::string& target, HttpRequest& req){
+
+}
+
+bool HttpParser::isValidTarget(std::string& target, HttpRequest& req){
+
+}
+
+/*bool HttpParser::isValidTarget(const std::string& target) const
 {
 	if(target.empty())
 		return false;
@@ -101,7 +113,7 @@ bool HttpParser::isValidTarget(const std::string& target) const
 			return false;
 	}
 	return true;
-}
+}*/
 
 bool HttpParser::isValidVersion(const std::string& version) const
 {
@@ -245,6 +257,101 @@ bool HttpParser::extractMethod(const std::string& rawData, HttpRequest&  req){
 	return true;
 }
 
+RequestTargetType HttpParser::determieTargetForm(const std::string& target){
+	if (target[0] == '/')
+		return Origin_form;
+	std::string target_copy = std::string(target);
+	if (target_copy.empty() == true)
+		return Invalid_form;
+
+	toLower(target_copy);
+	size_t http_patern = target_copy.find("http://");
+	if (http_patern == std::string::npos)
+		return Invalid_form;
+	else
+		return Absolute_form;
+}
+
+bool HttpParser::extractOriginForm(const std::string& target, HttpRequest& req){
+	std::map<std::string, std::string> target_map;
+	target_map["target"] = target.substr(0, target.length());
+	
+	size_t path_end = target.find("?");
+	if (path_end == std::string::npos){
+		target_map["path"] = target.substr(0, target.length());
+		return true;
+	}
+
+	std::string path = target.substr(0, path_end);
+	std::string query = target.substr(path_end + 1, target.length() - path_end - 1);
+	target_map["path"] = path;
+	target_map["query"] = query;
+	req.setTarget(target_map);
+	return true;
+}
+
+//I'm sorry for that :/
+bool HttpParser::extractAbsoluteForm(const std::string& target, HttpRequest& req){
+	std::map<std::string, std::string> target_map;
+	target_map["target"] = target.substr(0, target.length());
+
+	size_t scheme_end = target.find("://");
+	if (scheme_end == std::string::npos)
+		return false;// error
+	target_map["scheme"] = target.substr(0, scheme_end);
+	
+	size_t host_start = scheme_end + 3;
+	size_t port_start = target.find(":", host_start);
+	if (port_start != std::string::npos)
+		port_start;
+	size_t path_start = target.find("/", host_start);
+	size_t query_start = target.find("?");
+	if (query_start != std::string::npos)
+		query_start;
+
+	if (path_start < port_start || query_start < path_start || query_start < port_start)
+		return false;//error
+
+	std::list<size_t> starts;
+	starts.push_back(port_start);
+	starts.push_back(path_start);
+	starts.push_back(query_start);
+	starts.push_back(target.length());
+
+	starts.sort();
+	size_t host_end = starts.front();
+	size_t port_end;
+	size_t path_end;
+	size_t query_end;
+	starts.pop_front();
+	if (port_start == std::string::npos)
+		port_end = port_start;
+	else{
+		port_start += 1;
+		port_end = starts.front();
+		starts.pop_front();
+	}
+	if (path_start == std::string::npos)
+		target_map["path"] = "/";
+	else{
+		path_end = starts.front();
+		starts.pop_front();
+		target_map["path"] = target.substr(path_start, path_end - path_start);
+	}
+	if (query_start == std::string::npos)
+		query_end = query_start;
+	else{
+		query_start += 1;
+		query_end = starts.front();
+		starts.pop_front();
+	}
+	target_map["host"] = target.substr(host_start, host_end - host_start);
+	target_map["port"] = target.substr(port_start, port_end - port_start);
+	target_map["query"] = target.substr(query_start, query_end - query_start);
+	req.setTarget(target_map);
+	return true;
+}
+
 bool HttpParser::extractTarget(const std::string& rawData, HttpRequest& req){
 	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
 		throw(parserException("31"));
@@ -257,6 +364,7 @@ bool HttpParser::extractTarget(const std::string& rawData, HttpRequest& req){
 	_str_pos = end + 1;
 	if (isValidTarget(target) == false)
 		throw(parserException("32"));
+	HttpRequestTarget target;
 	req.setTarget(target);
 	return true;
 }

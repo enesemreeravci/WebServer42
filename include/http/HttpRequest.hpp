@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:57 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 20:05:09 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/09 16:52:52 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,25 +15,27 @@
 
 # include <iostream>
 # include <string>
+# include <map>
 # include "HttpMessage.hpp"
+# include "HttpRequestTarget.hpp"
 
 class HttpRequest: public HttpMessage{
 	private:
-		std::string _method;
-		std::string _target;
-		std::string _version; 
+		std::string 		_method;
+		HttpRequestTarget	_target;
+		std::string			_version; 
 	public:
 		HttpRequest(unsigned int instance);
 		~HttpRequest();    
 
 		//getters
 		const std::string& getMethod() const;
-		const std::string& getTarget() const;
+		const HttpRequestTarget& getTarget() const;
 		const std::string& getVersion() const;
 		
 		//setters
 		void setMethod(const std::string& method);
-		void setTarget(const std::string& target);
+		void setTarget(std::map<std::string, std::string>& parsed_target);
 		void setVersion(const std::string& version);
 
 		//functions
