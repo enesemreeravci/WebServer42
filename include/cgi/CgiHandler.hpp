@@ -62,6 +62,8 @@ class CgiHandler
         void setInputBuffer(const std::string& body);
         const std::string& getOutputBuffer() const;
         bool isTimedOut(int timeoutSeconds) const;
+
+        static std::string formatResponse(const std::string& cgiOutput);
 };
 
 #endif

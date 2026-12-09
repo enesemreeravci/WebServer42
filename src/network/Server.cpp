@@ -5,10 +5,25 @@
 Server::Server() {}
 Server::~Server() 
 {
+    
+    // clean up all cgi process
+    std::map<int, Client>::iterator it;
+    for(it = _clients.begin(); it != _clients.end(); ++it)
+    {
+        cleanupClientCgi(it->second, true);
+    }
+    _clients.clear();
+
+    // clean up remaining fds
     for(size_t i = 0; i < _fds.size(); i++)
     {
         close(_fds[i].fd);
     }
+    _fds.clear();
+    _listenFds.clear();
+    _listenFdToPort.clear();
+
+    
 }
 
 
@@ -364,7 +379,7 @@ void Server::checkPendingCgi()
                 }
                 else
                 {
-                    response = "HTTP/1.1 200 OK\r\nConnection: close\r\n" + cgiOutput;
+                    response =  CgiHandler::formatResponse(cgiOutput);
                 }
             
                 client.setOutput(response);

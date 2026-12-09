@@ -364,3 +364,87 @@ std::vector<std::string> CgiHandler::buildEnv(const HttpRequest& request, const 
     
     return env;
 }
+
+
+// CGI output always has 2 parts separated by an empty line:
+// 1. CGI Headers (Content-Type, optional Status, etc.)
+// 2. Response Body
+std::string CgiHandler::formatResponse(const std::string& cgiOutput)
+{
+    size_t sepPos = cgiOutput.find("\r\n\r\n");
+    size_t sepLen = 4;
+
+    // Fallback to LF-only separator if script printed "\n\n" instead of "\r\n\r\n"
+    if (sepPos == std::string::npos)
+    {
+        sepPos = cgiOutput.find("\n\n");
+        sepLen = 2;
+    }
+
+    // RFC 3875: If there is no header-body separator, the CGI output is invalid
+    if (sepPos == std::string::npos)
+    {
+        return "HTTP/1.1 502 Bad Gateway\r\n"
+               "Content-Type: text/plain\r\n"
+               "Content-Length: 15\r\n"
+               "Connection: close\r\n\r\n"
+               "502 Bad Gateway";
+    }
+
+    std::string rawHeaders = cgiOutput.substr(0, sepPos);
+    std::string body = cgiOutput.substr(sepPos + sepLen);
+
+    std::string statusLine = "200 OK";
+    bool hasContentLength = false;
+    std::string cleanHeaders = "";
+
+    // Parse rawHeaders line by line
+    size_t start = 0;
+    while (start < rawHeaders.size())
+    {
+        size_t end = rawHeaders.find('\n', start);
+        std::string line;
+
+        if (end == std::string::npos)
+        {
+            line = rawHeaders.substr(start);
+            start = rawHeaders.size();
+        }
+        else
+        {
+            line = rawHeaders.substr(start, end - start);
+            start = end + 1;
+        }
+
+        // Strip trailing '\r' if the line ended with CRLF
+        if (!line.empty() && line[line.size() - 1] == '\r')
+            line.erase(line.size() - 1);
+
+        if (line.empty())
+            continue;
+
+        // Check if CGI script specified a custom "Status:" header (e.g., "Status: 404 Not Found")
+        if (line.compare(0, 7, "Status:") == 0 || line.compare(0, 7, "status:") == 0)
+        {
+            size_t valStart = line.find_first_not_of(" \t", 7);
+            if (valStart != std::string::npos)
+                statusLine = line.substr(valStart);
+            // Do not add "Status:" to HTTP response headers; it goes into the HTTP status line
+        }
+        else
+        {
+            if (line.compare(0, 15, "Content-Length:") == 0 || line.compare(0, 15, "content-length:") == 0)
+                hasContentLength = true;
+
+            cleanHeaders += line + "\r\n";
+        }
+    }
+
+    // Add Content-Length if the CGI script did not provide one
+    if (!hasContentLength)
+        cleanHeaders += "Content-Length: " + Utils::toString(body.size()) + "\r\n";
+
+    cleanHeaders += "Connection: close\r\n";
+
+    return "HTTP/1.1 " + statusLine + "\r\n" + cleanHeaders + "\r\n" + body;
+}
