@@ -12,6 +12,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <cctype>
 #include "../config/Router.hpp"
 #include "../http/HttpRequest.hpp"
 

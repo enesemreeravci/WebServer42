@@ -152,6 +152,9 @@ ReapResult CgiHandler::reapChild()
     }
 }
 
+
+// double check here after merge
+// it might cause the zombie process
 bool CgiHandler::terminateChild()
 {
     if(_pid <= 0)

@@ -19,10 +19,13 @@
 #include <string>
 #include <cerrno>
 #include <algorithm>
+#include <csignal>
 
 
 class CgiHandler;
 class Client;
+
+extern volatile sig_atomic_t g_running;
 
 class Server
 {
@@ -63,6 +66,7 @@ class Server
     
         std::vector<ServerConfig> _configs; // to store the all parsed server blocks
         std::map<int, int> _listenFdToPort; // to keep track of which listenin socket fd is connected to which port      
+        void handleSignal(int sig);
     public:
         Server();
         ~Server();

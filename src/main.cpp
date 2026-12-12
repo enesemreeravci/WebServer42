@@ -4,6 +4,13 @@
 #include "../include/config/ConfigParser.hpp"
 #include <iostream>
 
+
+void handleSignal(int sig)
+{
+    (void)sig;
+    g_running = 0;
+}
+
 int main(int argc, char **argv)
 {
  
@@ -27,6 +34,10 @@ int main(int argc, char **argv)
             std::cout << "Listening port is: " << it->port << std::endl;
             ++it;
         }
+        std::signal(SIGINT, handleSignal);
+        std::signal(SIGTERM, handleSignal);
+        std::signal(SIGPIPE, SIG_IGN);
+        
         server.run();
 
     }

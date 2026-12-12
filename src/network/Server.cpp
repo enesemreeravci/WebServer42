@@ -2,6 +2,8 @@
 #include "../../include/cgi/CgiHandler.hpp"
 #include "../../include/utils/Utils.hpp"
 
+volatile sig_atomic_t g_running = 1;
+
 Server::Server() {}
 Server::~Server() 
 {
@@ -521,7 +523,6 @@ bool Server::startCgiForClient(int clientFd, const std::string& scriptPath,
     registerCgiPipe(cgi->getOutputFd(), clientFd, POLLIN);
     return true;
 }
-
 
 void Server::run()
 {
