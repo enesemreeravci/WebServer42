@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/08 15:50:12 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 23:30:29 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/13 18:48:35 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,6 +31,7 @@ int main(void){
 	std::cout << "VALID REQUEST TESTS:\n\n";
 	for (vit_t valid_it = valid.begin(); valid_it != valid.end(); ++valid_it){
 		try{
+			std::cout << "Request No " << count << std::endl;
 			HttpParser parser = HttpParser();
 			HttpRequest req = HttpRequest(count);
 			++count;

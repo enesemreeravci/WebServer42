@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/13 18:04:35 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/13 18:18:03 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -87,7 +87,7 @@ class HttpParser{
 		bool extractVersion(const std::string& rawData, HttpResponse& res);
 
 		bool extractMethod(const std::string& rawData, HttpRequest& req);
-		RequestTargetType determieTargetForm(const std::string& target);
+		RequestTargetType determineTargetForm(const std::string& target);
 		bool extractOriginForm(const std::string& target, HttpRequest& req);
 		bool extractAbsoluteForm(const std::string& target, HttpRequest& req);
 		bool extractTarget(const std::string& rawData, HttpRequest& req);

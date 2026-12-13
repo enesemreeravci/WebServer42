@@ -21,6 +21,14 @@ class HttpRequestSamples
 			std::string valid_request_7 = "POST /upload HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
 			std::string valid_request_8_large_content_length_body = "POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 65537\r\n\r\n" + std::string(65537, 'a');
 			std::string valid_request_9_large_chunked_body = "POST /upload HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n";
+			std::string valid_request_10_absolute_form = "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			std::string valid_request_11_absolute_form_with_port_and_path = "GET http://example.com:8080/items/42 HTTP/1.1\r\nHost: example.com:8080\r\n\r\n";
+			std::string valid_request_12_absolute_form_with_query_only = "GET http://example.com?view=full HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			std::string valid_request_13_absolute_form_case_insensitive = "GET HTTP://EXAMPLE.COM/search?q=blue%20sky HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			std::string valid_request_14_absolute_form_without_path_or_query = "GET http://example.com HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			std::string valid_request_15_absolute_form_with_nested_path_and_query = "GET http://api.example.com:8443/v1/users/42?include=roles&sort=created HTTP/1.1\r\nHost: api.example.com:8443\r\n\r\n";
+			std::string valid_request_16_absolute_form_with_nested_path_only = "GET http://downloads.example.com/archive/2026/12/report.tar.gz HTTP/1.1\r\nHost: downloads.example.com\r\n\r\n";
+			std::string valid_request_17_absolute_form_with_multiple_query_parameters = "GET http://search.example.com/find?q=web%20server&lang=en&page=2 HTTP/1.1\r\nHost: search.example.com\r\n\r\n";
 
 			for (int chunk = 0; chunk < 17; ++chunk)
 				valid_request_9_large_chunked_body += "fff\r\n" + std::string(4095, 'a') + "\r\n";
@@ -35,6 +43,14 @@ class HttpRequestSamples
 			valid_requests.push_back(valid_request_7);
 			valid_requests.push_back(valid_request_8_large_content_length_body);
 			valid_requests.push_back(valid_request_9_large_chunked_body);
+			valid_requests.push_back(valid_request_10_absolute_form);
+			valid_requests.push_back(valid_request_11_absolute_form_with_port_and_path);
+			valid_requests.push_back(valid_request_12_absolute_form_with_query_only);
+			valid_requests.push_back(valid_request_13_absolute_form_case_insensitive);
+			valid_requests.push_back(valid_request_14_absolute_form_without_path_or_query);
+			valid_requests.push_back(valid_request_15_absolute_form_with_nested_path_and_query);
+			valid_requests.push_back(valid_request_16_absolute_form_with_nested_path_only);
+			valid_requests.push_back(valid_request_17_absolute_form_with_multiple_query_parameters);
 
 			//Request Number 0
 			std::string unsupported_method = "PUT / HTTP/1.1\r\nHost: example.com\r\n\r\n";
@@ -82,6 +98,30 @@ class HttpRequestSamples
 			std::string oversized_header_section = "GET / HTTP/1.1\r\nHost: example.com\r\nX-Oversized: " + std::string(8200, 'a') + "\r\n";
 			//Request Number 22
 			std::string oversized_request_body = "POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 1048577\r\n\r\n" + std::string(1048577, 'a');
+			//Request Number 23
+			std::string absolute_form_with_unsupported_scheme = "GET https://example.com/path HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 24
+			std::string absolute_form_with_empty_host = "GET http:///path HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 25
+			std::string absolute_form_with_userinfo = "GET http://user@example.com/path HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 26
+			std::string absolute_form_with_nonnumeric_port = "GET http://example.com:abc/path HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 27
+			std::string absolute_form_with_invalid_path_character = "GET http://example.com/bad<path>?view=full HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 28
+			std::string absolute_form_with_invalid_query_character = "GET http://example.com/search?q=one#fragment HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 29
+			std::string absolute_form_with_invalid_query_escape = "GET http://example.com/search?q=%GG HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 30
+			std::string origin_form_traversal_without_query = "GET /images/../../secret HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 31
+			std::string origin_form_traversal_with_query = "GET /images/../../secret?download=1 HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 32
+			std::string absolute_form_traversal_without_query = "GET http://example.com/../secret HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 33
+			std::string absolute_form_traversal_with_query = "GET http://example.com/images/../../secret?download=1 HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 34
+			std::string absolute_form_with_invalid_host_character = "GET http://exa^mple.com/path HTTP/1.1\r\nHost: example.com\r\n\r\n";
 
 			invalid_requests.push_back(unsupported_method);
 			invalid_requests.push_back(lowercase_method);
@@ -106,6 +146,18 @@ class HttpRequestSamples
 			invalid_requests.push_back(oversized_start_line);
 			invalid_requests.push_back(oversized_header_section);
 			invalid_requests.push_back(oversized_request_body);
+			invalid_requests.push_back(absolute_form_with_unsupported_scheme);
+			invalid_requests.push_back(absolute_form_with_empty_host);
+			invalid_requests.push_back(absolute_form_with_userinfo);
+			invalid_requests.push_back(absolute_form_with_nonnumeric_port);
+			invalid_requests.push_back(absolute_form_with_invalid_path_character);
+			invalid_requests.push_back(absolute_form_with_invalid_query_character);
+			invalid_requests.push_back(absolute_form_with_invalid_query_escape);
+			invalid_requests.push_back(origin_form_traversal_without_query);
+			invalid_requests.push_back(origin_form_traversal_with_query);
+			invalid_requests.push_back(absolute_form_traversal_without_query);
+			invalid_requests.push_back(absolute_form_traversal_with_query);
+			invalid_requests.push_back(absolute_form_with_invalid_host_character);
 		}
 
 		~HttpRequestSamples() {}

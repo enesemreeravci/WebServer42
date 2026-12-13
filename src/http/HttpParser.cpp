@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/13 18:05:00 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/13 19:05:24 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -83,8 +83,10 @@ bool HttpParser::isValidOriginForm(const HttpRequestTarget& target){
 bool HttpParser::isValidPath(const std::string& path){
 	if (path.empty() || path == "" || path.find('?') != std::string::npos)
 		return false;
-	
-	size_t cur_dir = path[0];
+	if (path == "/")
+		return true;
+
+	size_t cur_dir = 0;
 	ssize_t depth = 0;
 	size_t path_len = path.size();
 	while (cur_dir < path_len){
@@ -95,7 +97,7 @@ bool HttpParser::isValidPath(const std::string& path){
 		std::string dir_name = path.substr(cur_dir + 1, next_dir - cur_dir - 1);
 		if (dir_name.empty() || dir_name == "")
 			return false;
-		if (dir_name == "..")
+		if (dir_name != "..")
 			depth += 1;
 		else
 			depth -= 1;
@@ -142,7 +144,7 @@ bool HttpParser::checkHostIpv6(const std::string& host){
 		size_t colon_count = 0;
 		for (size_t i = bracket_open; i < bracket_close; ++i){
 			char c = host[i];
-			if (c = ':'){
+			if (c == ':'){
 				colon_count += 1;
 				continue;
 			}
@@ -171,9 +173,9 @@ bool HttpParser::isValidTarget(const std::string& target){
 	if (target.empty())
 		return false;
 	
-		std::string allowed_chars = "-._~!$&'()*+,;=/?:@";
-		bool in_hex = false;
-		size_t hex_digits = 0;
+	std::string allowed_chars = "-._~!$&'()*+,;=/?:@";
+	bool in_hex = false;
+	size_t hex_digits = 0;
 	for (std::string::const_iterator cit = target.begin(); cit != target.end(); ++cit){
 		char c = *cit;
 
@@ -187,7 +189,7 @@ bool HttpParser::isValidTarget(const std::string& target){
 			hex_digits += 1;
 			continue;
 		}
-		if (c = '%'){
+		if (c == '%'){
 			in_hex = true;
 			continue;
 		}
@@ -198,33 +200,6 @@ bool HttpParser::isValidTarget(const std::string& target){
 		return false;
 	return true;
 }
-
-/*bool HttpParser::isValidTarget(const std::string& target) const
-{
-	if(target.empty())
-		return false;
-	
-	if(target[0] != '/') // target starts always with '/'
-		return false;
-	
-		// no need for this, remove later!
-		// check path traversel
-	if(target.find("..") != std::string::npos)
-		return false;
-
-	for(size_t i = 0; i < target.size(); i++)
-	{
-		char c = target[i];
-
-		if(c <= 32 || c == 127)
-			return false;
-
-		// check characteres that must not be in target
-		if(c == '"' || c == '\'' || c == '<' || c == '>')
-			return false;
-	}
-	return true;
-}*/
 
 bool HttpParser::isValidVersion(const std::string& version) const
 {
@@ -262,38 +237,6 @@ void HttpParser::toLower(std::string& str){
         	*it = static_cast<char>(*it + 'a' - 'A');
 	}
 }
-
-HttpParser::HttpParser()
-	: _start_line_size_limit(8162)
-	, _header_size_limit(8162)
-	, _body_size_limit(1048576)
-	, _chunk_size_limit(4096)
-	, _bytes_read(0)
-	, _str_pos(0)
-	, _chunk_size(0)
-	, _chunk_bytes_read(0)
-{
-	_body_parsing_protocol.reset();
-	_parsing_status.reset();
-	_encoding_status.reset();
-}
-
-HttpParser::HttpParser(size_t start_line_sl, size_t header_sl, size_t body_sl, size_t chunk_sl)
-	: _start_line_size_limit(start_line_sl)
-	, _header_size_limit(header_sl)
-	, _body_size_limit(body_sl)
-	, _chunk_size_limit(chunk_sl)
-	, _bytes_read(0)
-	, _str_pos(0)
-	, _chunk_size(0)
-	, _chunk_bytes_read(0)
-{
-	_body_parsing_protocol.reset();
-	_parsing_status.reset();
-	_encoding_status.reset();
-}
-
-HttpParser::~HttpParser(){}
 
 bool HttpParser::extractStatusCode(const std::string& rawData, HttpResponse& res){
 	if (_str_pos >= rawData.size() || rawData[_str_pos] == ' ')
@@ -368,7 +311,7 @@ bool HttpParser::extractMethod(const std::string& rawData, HttpRequest&  req){
 	return true;
 }
 
-RequestTargetType HttpParser::determieTargetForm(const std::string& target){
+RequestTargetType HttpParser::determineTargetForm(const std::string& target){
 	if (target[0] == '/')
 		return Origin_form;
 	std::string target_copy = std::string(target);
@@ -388,13 +331,16 @@ bool HttpParser::extractOriginForm(const std::string& target, HttpRequest& req){
 	target_map["target"] = target.substr(0, target.length());
 	
 	size_t path_end = target.find("?");
+	std::string path;
+	std::string query;
 	if (path_end == std::string::npos){
-		target_map["path"] = target.substr(0, target.length());
-		return true;
+		path = target.substr(0, target.length());
+		query = "";
 	}
-
-	std::string path = target.substr(0, path_end);
-	std::string query = target.substr(path_end + 1, target.length() - path_end - 1);
+	else{
+		path = target.substr(0, path_end);
+		query = target.substr(path_end + 1, target.length() - path_end - 1);
+	}
 	target_map["path"] = path;
 	target_map["query"] = query;
 	req.setTarget(target_map);
@@ -473,11 +419,13 @@ bool HttpParser::extractTarget(const std::string& rawData, HttpRequest& req){
 	if (isValidTarget(target) == false)
 		throw(parserException("32"));
 	
-	switch(determieTargetForm(target)){
+	switch(determineTargetForm(target)){
 		case Origin_form:
 			extractOriginForm(target, req);
+			break ;
 		case Absolute_form:
 			extractAbsoluteForm(target, req);
+			break ;
 		case Invalid_form:
 			throw(parserException("32"));
 	}
@@ -971,6 +919,38 @@ bool HttpParser::parseBody(std::string& rawData, HttpMessage& msg)
 		setParsingStatus(Body);
 	return true;
 }
+
+HttpParser::HttpParser()
+	: _start_line_size_limit(8162)
+	, _header_size_limit(8162)
+	, _body_size_limit(1048576)
+	, _chunk_size_limit(4096)
+	, _bytes_read(0)
+	, _str_pos(0)
+	, _chunk_size(0)
+	, _chunk_bytes_read(0)
+{
+	_body_parsing_protocol.reset();
+	_parsing_status.reset();
+	_encoding_status.reset();
+}
+
+HttpParser::HttpParser(size_t start_line_sl, size_t header_sl, size_t body_sl, size_t chunk_sl)
+	: _start_line_size_limit(start_line_sl)
+	, _header_size_limit(header_sl)
+	, _body_size_limit(body_sl)
+	, _chunk_size_limit(chunk_sl)
+	, _bytes_read(0)
+	, _str_pos(0)
+	, _chunk_size(0)
+	, _chunk_bytes_read(0)
+{
+	_body_parsing_protocol.reset();
+	_parsing_status.reset();
+	_encoding_status.reset();
+}
+
+HttpParser::~HttpParser(){}
 
 bool HttpParser::parseHttpMessage(std::string& rawData, HttpMessage& msg){
 	if (checkParsingStatus(Complete) == true)

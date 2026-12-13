@@ -15,7 +15,8 @@ SRCS = src/main.cpp \
 
 PARSER_SRCS = src/http/HttpMessage.cpp src/http/HttpParser.cpp \
 			  src/http/HttpRequest.cpp src/http/HttpResponse.cpp \
-			  src/tests/HttpParsingTest.cpp
+			  src/tests/HttpParsingTest.cpp src/http/HttpRequestTarget.cpp\
+			  
 
 OBJS = $(SRCS:.cpp=.o)
 PARSER_OBJS = $(patsubst %.cpp, $(PARSER_OBJS_DIR)/%.o, $(PARSER_SRCS))

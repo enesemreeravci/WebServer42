@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 20:19:24 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/13 18:14:05 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -105,7 +105,10 @@ void HttpMessage::appendBody(const std::string& str){
 }
 
 void HttpMessage::openBodyFd(){
-	std::string filename = "/tmp/webserv_body_" + _instance;
+	std::ostringstream oss;
+	oss << "/tmp/webserv_body_" << _instance;
+
+	std::string filename = oss.str();
 	_body_fd = open(filename.c_str(), O_RDWR | O_CREAT | O_EXCL);
 	if (_body_fd < 0)
 		throw(std::exception());
