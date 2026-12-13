@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/09 17:28:31 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/13 18:04:35 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,6 +14,9 @@
 # define HTTP_PARSER_HPP
 # ifndef RAM_LIMIT
 #  define RAM_LIMIT 65536
+# endif
+# ifndef PORT_LIMIT
+#  define PORT_LIMIT 65535
 # endif
 # include <string>
 # include <bitset>
@@ -63,10 +66,14 @@ class HttpParser{
 		bool isValidStatusCode(const std::string& status_code) const;
 		bool isValidReasonPhrase(const std::string& reason_phrase) const;
 		
-		bool isValidOriginForm(std::string& target, HttpRequest& req);
-		bool isValidAbsoluteForm(std::string& target, HttpRequest& req);
+		bool isValidOriginForm(const HttpRequestTarget& target);
+		bool isValidPath(const std::string& path);
+		bool isValidPort(const std::string& port);
+		bool checkHostUserinfo(const std::string& host);
+		bool checkHostIpv6(const std::string& host);
+		bool isValidAbsoluteForm(const HttpRequestTarget& target);
 		bool isValidMethod(const std::string& method) const;
-		bool isValidTarget(std::string& target, HttpRequest& req);
+		bool isValidTarget(const std::string& targe);
 		bool isValidVersion(const std::string& version) const;
 
 		bool isToken(const unsigned char& c) const;
