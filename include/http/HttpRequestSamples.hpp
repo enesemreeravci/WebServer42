@@ -29,6 +29,8 @@ class HttpRequestSamples
 			std::string valid_request_15_absolute_form_with_nested_path_and_query = "GET http://api.example.com:8443/v1/users/42?include=roles&sort=created HTTP/1.1\r\nHost: api.example.com:8443\r\n\r\n";
 			std::string valid_request_16_absolute_form_with_nested_path_only = "GET http://downloads.example.com/archive/2026/12/report.tar.gz HTTP/1.1\r\nHost: downloads.example.com\r\n\r\n";
 			std::string valid_request_17_absolute_form_with_multiple_query_parameters = "GET http://search.example.com/find?q=web%20server&lang=en&page=2 HTTP/1.1\r\nHost: search.example.com\r\n\r\n";
+			std::string valid_request_18_header_with_multiple_values = "GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html, application/json\r\n\r\n";
+			std::string valid_request_19_repeated_header_field = "GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html\r\nAccept: application/json\r\n\r\n";
 
 			for (int chunk = 0; chunk < 17; ++chunk)
 				valid_request_9_large_chunked_body += "fff\r\n" + std::string(4095, 'a') + "\r\n";
@@ -51,6 +53,8 @@ class HttpRequestSamples
 			valid_requests.push_back(valid_request_15_absolute_form_with_nested_path_and_query);
 			valid_requests.push_back(valid_request_16_absolute_form_with_nested_path_only);
 			valid_requests.push_back(valid_request_17_absolute_form_with_multiple_query_parameters);
+			valid_requests.push_back(valid_request_18_header_with_multiple_values);
+			valid_requests.push_back(valid_request_19_repeated_header_field);
 
 			//Request Number 0
 			std::string unsupported_method = "PUT / HTTP/1.1\r\nHost: example.com\r\n\r\n";
@@ -122,6 +126,8 @@ class HttpRequestSamples
 			std::string absolute_form_traversal_with_query = "GET http://example.com/images/../../secret?download=1 HTTP/1.1\r\nHost: example.com\r\n\r\n";
 			//Request Number 34
 			std::string absolute_form_with_invalid_host_character = "GET http://exa^mple.com/path HTTP/1.1\r\nHost: example.com\r\n\r\n";
+			//Request Number 35
+			std::string duplicate_host_header = "GET / HTTP/1.1\r\nHost: example.com\r\nHost: other.example.com\r\n\r\n";
 
 			invalid_requests.push_back(unsupported_method);
 			invalid_requests.push_back(lowercase_method);
@@ -158,6 +164,7 @@ class HttpRequestSamples
 			invalid_requests.push_back(absolute_form_traversal_without_query);
 			invalid_requests.push_back(absolute_form_traversal_with_query);
 			invalid_requests.push_back(absolute_form_with_invalid_host_character);
+			invalid_requests.push_back(duplicate_host_header);
 		}
 
 		~HttpRequestSamples() {}

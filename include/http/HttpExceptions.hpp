@@ -6,16 +6,29 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 21:39:55 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/07 21:52:42 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/14 15:27:33 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #ifndef HTTPEXCEPTIONS_HPP
 # define HTTPEXCEPTIONS_HPP
 # include <exception>
+# include <string>
 
 class BadRequestException: public std::exception{
-	int value = 400;
+	private:
+		int _value = 400;
+		std::string _reason_phrase;
+	public:
+		BadRequestException();
+		~BadRequestException();
+
+		const char *what() const throw();
+		
+		const int& getValue() const;
+		const int& getReasonPhrase() const;
+
+		
 };
 
 class ForbiddenException: public std::exception{

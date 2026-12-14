@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 13:54:59 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 18:59:00 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/14 15:30:07 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,6 +14,12 @@
 
 HttpResponse::HttpResponse(unsigned int instance)
 	: HttpMessage(instance)
+	, _version("HTTP/1.1")
+{}
+
+HttpResponse::HttpResponse(HttpRequest& req)
+	: HttpMessage(req.getInstance())
+	, _version(req.getVersion())
 {}
 
 HttpResponse::~HttpResponse(){}

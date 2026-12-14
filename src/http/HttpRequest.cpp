@@ -44,7 +44,8 @@ void HttpRequest::setStartLine(){
 
 std::ostream& operator<<(std::ostream& os, const HttpRequest& req){
     os << req.getStartLine() << '\n'
-       << req.getHeaderStr()
-       << req.getBody() << '\n';
+       << req.getHeaderStr();
+    os << req.getBodyStr();
+    os << '\n';
     return os;
 }

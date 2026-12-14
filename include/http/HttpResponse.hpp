@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:23:31 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/08 18:58:42 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/14 15:29:45 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,6 +14,8 @@
 # define HTTPRESPONSE_HPP
 # include <string>
 # include "HttpMessage.hpp"
+# include "HttpRequest.hpp"
+# include "HttpRequestTarget.hpp"
 
 class HttpResponse: public HttpMessage{
 	private:
@@ -22,6 +24,7 @@ class HttpResponse: public HttpMessage{
 		std::string _reason_phrase;
 	public:
 		HttpResponse(unsigned int instance);
+		HttpResponse(HttpRequest& req);
 		~HttpResponse();
 
 		const std::string& getVersion() const;

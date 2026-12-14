@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/13 18:18:03 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/14 16:24:29 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -38,6 +38,8 @@ enum HttpMessageType {Request, Response, Invalid};
 enum BodyParsingProtocol {Content_length, Transfer_encoding};
 enum ParseState {Start_line, Header, Body, Complete};
 enum EncodingState {Chunk_size, Chunk_data, Chunk_data_crlf, Chunk_trailers};
+
+typedef std::vector<uint8_t> body_t;
 
 class HttpParser{
 	private:
@@ -111,7 +113,7 @@ class HttpParser{
 		bool validateHeader(header_t& header);
 		bool parseHeader(std::string& rawData, HttpMessage& msg);
 
-		bool parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header);
+		bool parseBodyLength(body_t& rawData, HttpMessage& msg, header_t header);
 		bool extractHex(std::string& hex_str);
 		bool parseChunkSize(std::string& rawData);
 		bool parseChunkData(std::string& rawData, HttpMessage& msg);

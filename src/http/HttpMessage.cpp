@@ -6,15 +6,14 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/13 18:14:05 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/14 16:41:24 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "http/HttpMessage.hpp"
+#include "HttpMessage.hpp"
 
 HttpMessage::HttpMessage(unsigned int instance)
 	: _start_line("")
-	, _body("")
 	, _body_fd(-1)
 	, _instance(instance)
 {}
@@ -66,19 +65,27 @@ const std::string HttpMessage::getHeaderStr() const{
 		for (list_citer_t lcit = field_values.begin(); lcit != field_values.end(); ++lcit){
 			cur_field.append(*lcit);
 			if (*lcit != *field_values.rbegin())
-				cur_field.append(",");
+				cur_field.append(", ");
 		}
 		header_str.append(cur_field + "\n");
 	}
 	return header_str;
 }
 
-const std::string& HttpMessage::getBody() const{
+const body_t HttpMessage::getBody() const{
 	return _body;
 }
 
 const int& HttpMessage::getBodyFd() const{
 	return _body_fd;
+}
+
+const unsigned int& HttpMessage::getInstance() const{
+	return _instance;
+}
+
+const header_t& HttpMessage::getTrailer() const{
+	return _trailer;
 }
 
 void HttpMessage::addHeader(const std::string& key, const std::list<std::string>& value)
@@ -87,21 +94,21 @@ void HttpMessage::addHeader(const std::string& key, const std::list<std::string>
     values.insert(values.end(), value.begin(), value.end());
 }
 
-void HttpMessage::appendBody(const std::string& str){
+void HttpMessage::appendBody(const body_t& raw){
 	if (_body_fd != -1){
-		const char* c_str = str.c_str();
-		size_t len = str.length();
+		const u_int8_t* data = raw.data();
+		size_t size = raw.size();
 		size_t total = 0;
 
-		while (total < len){
-			ssize_t written = write(_body_fd, c_str + total, len - total);
+		while (total < size){
+			ssize_t written = write(_body_fd, data + total, size - total);
 			if (written <= 0)
 				throw (std::exception());// I/O error
 			total += static_cast<size_t>(written);
 		}
 	}
 	else
-		_body.append(str);
+		_body.insert(_body.end(), raw.begin(), raw.end());
 }
 
 void HttpMessage::openBodyFd(){
@@ -118,5 +125,37 @@ void HttpMessage::openBodyFd(){
 }
 
 void HttpMessage::clearBody(){
-	std::string().swap(_body);
+	body_t().swap(_body);
+}
+
+std::string HttpMessage::getBodyStr() const{
+	if (_body_fd == -1){
+		std::string str;
+		body_t body_cp(_body);
+
+		str = reinterpret_cast<char*>(&body_cp[0]);
+		return str;
+	}
+	std::string out;
+
+	struct stat st;
+	if (::fstat(_body_fd, &st) == 0 && st.st_size > 0)
+		out.reserve(static_cast<size_t>(st.st_size));
+
+	char buf[8192];
+	off_t offset = 0;
+	while (true){
+		ssize_t n = ::pread(_body_fd, buf, sizeof(buf), offset);
+		if (n > 0){
+			out.append(buf, static_cast<size_t>(n));
+			offset += n;
+		}
+		else if (n == 0)
+			return out;
+		else{
+			if (errno == EINTR)
+				continue;
+			throw (std::exception());
+		}
+	}
 }
