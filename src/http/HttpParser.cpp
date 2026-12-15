@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/14 16:30:57 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/15 14:48:59 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -731,7 +731,7 @@ bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
 	return checkParsingStatus(Header);
 }
 
-bool HttpParser::parseBodyLength(body_t& rawData, HttpMessage& msg, header_t header){
+bool HttpParser::parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header){
 	size_t content_length = std::atoll((header.at("content-length").front().c_str()));
 	if (content_length > _body_size_limit)
 		throw (parserException("22"));
@@ -746,7 +746,7 @@ bool HttpParser::parseBodyLength(body_t& rawData, HttpMessage& msg, header_t hea
 	}
 	size_t bytes_to_read = std::min(rawData.size(), bytes_remaining);
 
-	body_t str.
+	std::string str = rawData.substr(0, bytes_to_read);
 	msg.appendBody(str);
 	_bytes_read += bytes_to_read;
 	rawData.erase(0, bytes_to_read);

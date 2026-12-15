@@ -31,6 +31,14 @@ class HttpRequestSamples
 			std::string valid_request_17_absolute_form_with_multiple_query_parameters = "GET http://search.example.com/find?q=web%20server&lang=en&page=2 HTTP/1.1\r\nHost: search.example.com\r\n\r\n";
 			std::string valid_request_18_header_with_multiple_values = "GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html, application/json\r\n\r\n";
 			std::string valid_request_19_repeated_header_field = "GET / HTTP/1.1\r\nHost: example.com\r\nAccept: text/html\r\nAccept: application/json\r\n\r\n";
+			std::string valid_request_20_content_length_with_null_bytes =
+				"POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\nContent-Type: application/octet-stream\r\n\r\n"
+				+ std::string("A\0B\0C", 5);
+			std::string valid_request_21_chunked_with_null_bytes =
+				"POST /upload HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\nContent-Type: application/octet-stream\r\n\r\n"
+				"3\r\n" + std::string("A\0B", 3) + "\r\n"
+				"2\r\n" + std::string("\0C", 2) + "\r\n"
+				"0\r\n\r\n";
 
 			for (int chunk = 0; chunk < 17; ++chunk)
 				valid_request_9_large_chunked_body += "fff\r\n" + std::string(4095, 'a') + "\r\n";
@@ -55,6 +63,8 @@ class HttpRequestSamples
 			valid_requests.push_back(valid_request_17_absolute_form_with_multiple_query_parameters);
 			valid_requests.push_back(valid_request_18_header_with_multiple_values);
 			valid_requests.push_back(valid_request_19_repeated_header_field);
+			valid_requests.push_back(valid_request_20_content_length_with_null_bytes);
+			valid_requests.push_back(valid_request_21_chunked_with_null_bytes);
 
 			//Request Number 0
 			std::string unsupported_method = "PUT / HTTP/1.1\r\nHost: example.com\r\n\r\n";

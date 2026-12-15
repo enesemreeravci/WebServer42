@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/14 16:41:24 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/15 14:55:42 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -72,7 +72,7 @@ const std::string HttpMessage::getHeaderStr() const{
 	return header_str;
 }
 
-const body_t HttpMessage::getBody() const{
+const std::string HttpMessage::getBody() const{
 	return _body;
 }
 
@@ -94,14 +94,13 @@ void HttpMessage::addHeader(const std::string& key, const std::list<std::string>
     values.insert(values.end(), value.begin(), value.end());
 }
 
-void HttpMessage::appendBody(const body_t& raw){
+void HttpMessage::appendBody(const std::string& raw){
 	if (_body_fd != -1){
-		const u_int8_t* data = raw.data();
 		size_t size = raw.size();
 		size_t total = 0;
 
 		while (total < size){
-			ssize_t written = write(_body_fd, data + total, size - total);
+			ssize_t written = write(_body_fd, raw.c_str() + total, size - total);
 			if (written <= 0)
 				throw (std::exception());// I/O error
 			total += static_cast<size_t>(written);
@@ -121,26 +120,26 @@ void HttpMessage::openBodyFd(){
 		throw(std::exception());
 	else
 		unlink(filename.c_str());
-	std::cout << "Opened bodyfd\n";
 }
 
 void HttpMessage::clearBody(){
-	body_t().swap(_body);
+	std::string().swap(_body);
 }
 
 std::string HttpMessage::getBodyStr() const{
 	if (_body_fd == -1){
-		std::string str;
-		body_t body_cp(_body);
-
-		str = reinterpret_cast<char*>(&body_cp[0]);
-		return str;
+		if (!_body.empty())
+			return std::string(reinterpret_cast<const char*>(_body.data()), _body.size());
+		else
+			return "";
 	}
 	std::string out;
 
 	struct stat st;
-	if (::fstat(_body_fd, &st) == 0 && st.st_size > 0)
+	if (::fstat(_body_fd, &st) == 0 && st.st_size >= 0)
 		out.reserve(static_cast<size_t>(st.st_size));
+	else
+		throw std::exception();
 
 	char buf[8192];
 	off_t offset = 0;
