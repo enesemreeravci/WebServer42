@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 21:39:55 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/14 15:27:33 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/15 16:06:53 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,10 +14,11 @@
 # define HTTPEXCEPTIONS_HPP
 # include <exception>
 # include <string>
+# include "HttpResponse.hpp"
 
 class BadRequestException: public std::exception{
 	private:
-		int _value = 400;
+		std::string _value = "400";
 		std::string _reason_phrase;
 	public:
 		BadRequestException();
@@ -25,10 +26,10 @@ class BadRequestException: public std::exception{
 
 		const char *what() const throw();
 		
-		const int& getValue() const;
-		const int& getReasonPhrase() const;
+		const std::string& getValue() const;
+		const std::string& getReasonPhrase() const;
 
-		
+		HttpResponse generateResponse();
 };
 
 class ForbiddenException: public std::exception{
