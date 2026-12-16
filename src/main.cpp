@@ -1,62 +1,51 @@
 #include "../include/network/Server.hpp"
 #include "../include/http/HttpRequest.hpp"
 #include "../include/http/HttpParser.hpp"
+#include "../include/config/ConfigParser.hpp"
 #include <iostream>
 
-int main()
 
+void handleSignal(int sig)
 {
+    (void)sig;
+    g_running = 0;
+}
 
-    // testing my parsers
-    HttpRequest request;
-    HttpParser parser;
-
-
-    const std::string rawData =
-        "GET /index.html HTTP/1.1\r\n"
-        "Host: localhost:8080\r\n"
-        "Accept: text/html\r\n"
-        "Connection: close\r\n"
-        "\r\n";
-
-    const std::string rawData2 =
-    "GET / HTTP/1.1\r\n"
-    "Host: localhost:8080\r\n"
-    "InvalidHeaderWithoutColon\r\n"
-    "Connection: close\r\n"
-    "\r\n";
-    // std::string headerLine = "Host:    localhost:8080";
-    
-    // if(parser.parseRequestLine(rawData, request))
-    // {
-    //     std::cout << "Method: " << request.getMethod() << std::endl;
-    //     std::cout << "Target: " << request.getTarget() << std::endl;
-    //     std::cout << "Version: " << request.getVersion() << std::endl;
-    // }
-
-    
-    std::map<std::string, std::string>::const_iterator it;
-    if(parser.parseHeaders(rawData2, request))
+int main(int argc, char **argv)
+{
+ 
+    if(argc > 2)
     {
-        const std::map<std::string, std::string>& headers = request.getHeaders();
-        for(it = headers.begin(); it != headers.end(); ++it)
+        std::cerr << "Usage: ./webserv [config_file]" << std::endl;
+        return 1;
+    }
+    std::string configPath = (argc == 2) ? argv[1] : "config/default.conf";
+    try
+    {
+        Server server;
+        ConfigParser parser;
+        std::vector<ServerConfig> configs = parser.parseFile(configPath);
+        std::vector<ServerConfig>::iterator it = configs.begin();
+
+        if(!server.initServers(configs))
+            return 1;
+        while(it != configs.end())
         {
-            std::cout << "Key: " << it->first << ", " << "Value: " << it->second << std::endl; 
+            std::cout << "Listening port is: " << it->port << std::endl;
+            ++it;
         }
+        std::signal(SIGINT, handleSignal);
+        std::signal(SIGTERM, handleSignal);
+        std::signal(SIGPIPE, SIG_IGN);
+        
+        server.run();
 
     }
-    else
+    catch (const std::exception& e)
     {
-        std::cout << "Failed to parse  headers" << std::endl;
-    }
-    
-    Server server;
-    if(!server.initializeServer(8080))
-    {
-        std::cerr << "Server initialiaztion failed" << std::endl;
+        std::cerr << e.what() << std::endl;
         return 1;
     }
 
-    server.run();
     return 0;
 }

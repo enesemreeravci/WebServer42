@@ -1,6 +1,8 @@
 #include "../../include/network/Client.hpp"
 
-Client::Client(int fd) : _fd(fd), _bytesSent(0), _responseQueued(false) {}
+Client::Client(int fd)
+    : _cgi(NULL), _fd(fd), _serverPort(0), _bytesSent(0), _responseQueued(false),
+      _parser(), _request(static_cast<unsigned int>(fd)) {}
 
 Client::~Client()
 {
@@ -8,6 +10,16 @@ Client::~Client()
 }
 
 int Client::getClientFd() const { return _fd; }
+
+CgiHandler* Client::getCgi() const
+{
+    return _cgi;
+}
+
+void Client::setCgi(CgiHandler* cgi)
+{
+    _cgi = cgi;
+}
 
 const std::string& Client::getOutputBuffer() const { return _outputBuffer; }
 
@@ -51,3 +63,25 @@ void Client::advanceSent(size_t bytes)
 {
     _bytesSent += bytes;
 }
+
+std::string& Client::getMutableInputBuffer() { return _inputBuffer; }
+HttpParser& Client::getParser() { return _parser; }
+HttpRequest& Client::getRequest() {return _request; }
+const HttpRequest& Client::getRequest() const {return _request; }
+
+void Client::reset()
+{
+    _inputBuffer.clear();
+    _outputBuffer.clear();
+    _bytesSent = 0;
+    _responseQueued = false;
+    _parser = HttpParser();
+    _request = HttpRequest(static_cast<unsigned int>(_fd));
+}
+
+void Client::setServerPort(int port)
+{
+    _serverPort = port;
+}
+
+int Client::getServerPort() const { return _serverPort; }

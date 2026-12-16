@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebServer42 - Upload &amp; Delete</title>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; }
+        .container { max-width: 820px; margin: 0 auto; }
+        nav { display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid #334155; padding-bottom: 1rem; }
+        nav a { color: #38bdf8; text-decoration: none; font-weight: 600; padding: 0.4rem 0.8rem; border-radius: 6px; }
+        nav a.active, nav a:hover { background: #1e293b; }
+        .box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.4rem; color: #cbd5e1; font-size: 0.9rem; }
+        input[type="text"], textarea, input[type="file"] { width: 100%; padding: 0.6rem; margin-bottom: 1rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+        button { background: #0284c7; color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; font-weight: 600; margin-right: 0.5rem; }
+        button:hover { background: #0369a1; }
+        button.del { background: #dc2626; }
+        button.del:hover { background: #b91c1c; }
+        button.read { background: #059669; }
+        pre { background: #020617; border: 1px solid #334155; padding: 1rem; border-radius: 6px; overflow-x: auto; color: #38bdf8; }
+        .item { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid #334155; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav>
+            <a href="/index.html">Dashboard</a>
+            <a href="/upload.html" class="active">Upload &amp; Delete</a>
+            <a href="/cgi.html">CGI Runner</a>
+        </nav>
+
+        <h1>File Upload &amp; Deletion (POST / GET / DELETE)</h1>
+
+        <div class="box">
+            <h3>1. Upload a File (<code>POST /uploads/&lt;filename&gt;</code>)</h3>
+            <label>Choose Local File (Optional):</label>
+            <input type="file" id="fileInput">
+
+            <label>Target Filename:</label>
+            <input type="text" id="fileName" placeholder="example.txt" value="sample.txt">
+
+            <label>File Content (Plain Text):</label>
+            <textarea id="fileContent" rows="4" placeholder="Enter file content here...">Hello from WebServer42!</textarea>
+
+            <button onclick="uploadFile()">Upload via POST</button>
+        </div>
+
+        <div class="box">
+            <h3>2. Session Uploaded Files</h3>
+            <div id="fileList"><p style="color:#94a3b8;">No files uploaded in this session yet.</p></div>
+        </div>
+
+        <div class="box">
+            <h3>Server Response</h3>
+            <pre id="output">Waiting for action...</pre>
+        </div>
+    </div>
+
+    <script>
+        const uploadedFiles = new Set();
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('fileName').value = file.name;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                document.getElementById('fileContent').value = evt.target.result;
+            };
+            reader.readAsText(file);
+        });
+
+        function renderList() {
+            const list = document.getElementById('fileList');
+            if (uploadedFiles.size === 0) {
+                list.innerHTML = '<p style="color:#94a3b8;">No files in list.</p>';
+                return;
+            }
+            list.innerHTML = '';
+            uploadedFiles.forEach(name => {
+                const div = document.createElement('div');
+                div.className = 'item';
+                div.innerHTML = `
+                    <span><strong>/uploads/${name}</strong></span>
+                    <div>
+                        <button class="read" onclick="readFile('${name}')">GET (Read)</button>
+                        <button class="del" onclick="deleteFile('${name}')">DELETE (Remove)</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        async function uploadFile() {
+            const name = document.getElementById('fileName').value.trim();
+            const body = document.getElementById('fileContent').value;
+            if (!name) return alert('Please enter a filename.');
+
+            const res = await fetch('/uploads/' + encodeURIComponent(name), {
+                method: 'POST',
+                body: body
+            });
+            const text = await res.text();
+            document.getElementById('output').textContent = `POST /uploads/${name}\nStatus: ${res.status} ${res.statusText}\n\n${text}`;
+            if (res.ok) {
+                uploadedFiles.add(name);
+                renderList();
+            }
+        }
+
+        async function readFile(name) {
+            const res = await fetch('/uploads/' + encodeURIComponent(name));
+            const text = await res.text();
+            document.getElementById('output').textContent = `GET /uploads/${name}\nStatus: ${res.status} ${res.statusText}\n\n${text}`;
+        }
+
+        async function deleteFile(name) {
+            const res = await fetch('/uploads/' + encodeURIComponent(name), { method: 'DELETE' });
+            const text = await res.text();
+            document.getElementById('output').textContent = `DELETE /uploads/${name}\nStatus: ${res.status} ${res.statusText}\n${text}`;
+            if (res.status === 204 || res.ok) {
+                uploadedFiles.delete(name);
+                renderList();
+            }
+        }
+    </script>
+</body>
+</html>
