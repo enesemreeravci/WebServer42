@@ -1,0 +1,29 @@
+#ifndef CONFIG_PARSER_HPP
+#define CONFIG_PARSER_HPP
+
+
+#include "ServerConfig.hpp"
+#include <string>
+#include <vector>
+#include <cctype>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+
+class ConfigParser
+{
+    private:
+        void expectToken(const std::vector<std::string>& tokens, size_t& index, const std::string& expected);
+        std::vector<std::string> parseDirectiveArgs(const std::vector<std::string>& tokens, size_t& index);
+        LocationConfig parseLocationBlock(const std::vector<std::string>& tokens, size_t& index);
+        ServerConfig parseServerBlock(const std::vector<std::string>& tokens, size_t& index);
+        void validateConfigs(const std::vector<ServerConfig>& servers);
+    public:
+    ConfigParser();
+    ~ConfigParser();
+        std::vector<std::string> tokenize(const std::string& content);
+        std::vector<ServerConfig> parseFile(const std::string& filePath);
+        
+    };
+
+#endif

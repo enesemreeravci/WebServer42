@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebServer42 - CGI Diagnostics</title>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; }
+        .container { max-width: 820px; margin: 0 auto; }
+        nav { display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid #334155; padding-bottom: 1rem; }
+        nav a { color: #38bdf8; text-decoration: none; font-weight: 600; padding: 0.4rem 0.8rem; border-radius: 6px; }
+        nav a.active, nav a:hover { background: #1e293b; }
+        .box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.4rem; color: #cbd5e1; font-size: 0.9rem; }
+        input, textarea { width: 100%; padding: 0.6rem; margin-bottom: 1rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+        button { background: #7c3aed; color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; font-weight: 600; margin-right: 0.5rem; }
+        button:hover { background: #6d28d9; }
+        button.post-btn { background: #0284c7; }
+        button.post-btn:hover { background: #0369a1; }
+        pre { background: #020617; border: 1px solid #334155; padding: 1rem; border-radius: 6px; color: #a78bfa; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav>
+            <a href="/index.html">Dashboard</a>
+            <a href="/upload.html">Upload &amp; Delete</a>
+            <a href="/cgi.html" class="active">CGI Runner</a>
+        </nav>
+
+        <h1>CGI Environment &amp; Echo Diagnostics</h1>
+        <div class="box">
+            <label>Query String (<code>QUERY_STRING</code>):</label>
+            <input type="text" id="cgiQuery" value="action=ping&format=text">
+
+            <label>Request Body for POST (<code>stdin</code>):</label>
+            <textarea id="cgiBody" rows="3">payload=hello_from_browser</textarea>
+
+            <button onclick="runCgi('GET')">Run GET Request</button>
+            <button class="post-btn" onclick="runCgi('POST')">Run POST Request</button>
+        </div>
+
+        <div class="box">
+            <h3>CGI Response</h3>
+            <pre id="cgiOut">Select GET or POST above to execute /cgi-bin/test.py.</pre>
+        </div>
+    </div>
+
+    <script>
+        async function runCgi(method) {
+            const query = document.getElementById('cgiQuery').value.trim();
+            const body = document.getElementById('cgiBody').value;
+            const url = query ? `/cgi-bin/test.py?${query}` : '/cgi-bin/test.py';
+
+            const options = { method: method };
+            if (method === 'POST') {
+                options.headers = { 'Content-Type': 'text/plain' };
+                options.body = body;
+            }
+
+            const res = await fetch(url, options);
+            const text = await res.text();
+            document.getElementById('cgiOut').textContent = `${method} ${url}\nStatus: ${res.status} ${res.statusText}\n\n${text}`;
+        }
+    </script>
+</body>
+</html>
