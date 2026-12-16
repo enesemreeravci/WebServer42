@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:23:31 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/15 16:51:21 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/16 18:29:11 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,6 +15,7 @@
 # include <string>
 # include <ctime>
 # include <list>
+# include <sys/stat.h>
 # include "HttpMessage.hpp"
 # include "HttpRequest.hpp"
 # include "HttpRequestTarget.hpp"
@@ -25,16 +26,14 @@ class HttpResponse: public HttpMessage{
 		std::string _status_code;
 		std::string _reason_phrase;
 
-		bool setDateField();
-		bool setConnectionfield(std::string& type);
+		bool setDate();//Obligatory on 404 error responses
+		bool setConnection(const std::string& type);//Recommended on 408 request timeout
 		bool setContentType(); // Sth about a MIME table
-		bool setAllow();
-		bool setLocation();
 		bool setContentLength();
-		bool setTransferEncoding();
+		bool setAllow(const HttpRequest& req);//Mandatory on 405 method not allowed
 	public:
 		HttpResponse(unsigned int instance);
-		HttpResponse(HttpRequest& req);
+		HttpResponse(const HttpRequest& req);
 		~HttpResponse();
 
 		const std::string& getVersion() const;
@@ -45,7 +44,8 @@ class HttpResponse: public HttpMessage{
 		void setStatusCode(const std::string& status_code);
 		void setReasonPhrase(const std::string& reason_phrase);
 
-		void setDefaultHeader();
+		void setResponseHeader(unsigned int status_code);
+		void openBodyFd(const std::string& filename);
 
 		virtual void setStartLine();
 };

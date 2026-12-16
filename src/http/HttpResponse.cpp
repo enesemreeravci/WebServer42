@@ -6,13 +6,13 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 13:54:59 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/15 16:48:30 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/16 18:36:07 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpResponse.hpp"
 
-bool HttpResponse::setDateField(){
+bool HttpResponse::setDate(){
 	time_t ts;
 	std::stringstream oss;
 	struct tm* utc;
@@ -88,9 +88,44 @@ bool HttpResponse::setDateField(){
 	oss << (1900 + utc->tm_year) << ' ' << utc->tm_hour << ':'
 		<< utc->tm_min << ':' << utc->tm_sec << " GMT";
 	std::list<std::string> date;
+
 	date.push_front(oss.str());
 	addHeader("Date", date);
 	return true;
+}
+
+bool HttpResponse::setConnection(const std::string& type){
+	std::list<std::string> value;
+
+	value.push_back(type);
+	addHeader("Connection", value);
+	return true;
+}
+
+bool HttpResponse::setContentType(){
+	
+}
+
+bool HttpResponse::setContentLength(){
+	struct stat st;
+	if (::fstat(_body_fd, &st) != 0)
+		return false;
+	std::list<std::string> value;
+	std::stringstream oss;
+
+	oss << st.st_size;
+	value.push_back(oss.str());
+	addHeader("Content-Length", value);
+	return true;
+}
+
+bool HttpResponse::setAllow(const HttpRequest& req){
+	std::list<std::string> value;
+
+	value.push_back("POST");
+	value.push_back("GET");
+	value.push_back("DELETE");
+	addHeader("Allow", value);
 }
 
 HttpResponse::HttpResponse(unsigned int instance)
@@ -98,7 +133,7 @@ HttpResponse::HttpResponse(unsigned int instance)
 	, _version("HTTP/1.1")
 {}
 
-HttpResponse::HttpResponse(HttpRequest& req)
+HttpResponse::HttpResponse(const HttpRequest& req)
 	: HttpMessage(req.getInstance())
 	, _version(req.getVersion())
 {}
@@ -129,9 +164,39 @@ void HttpResponse::setReasonPhrase(const std::string& reason_phrase){
 	_reason_phrase = reason_phrase;
 }
 
-void HttpResponse::setDefaultHeader(){
-	setDateField();
-	setConnectionField("keep-alive");
+void HttpResponse::setResponseHeader(unsigned int status_code){
+	std::stringstream oss;
+
+	oss << status_code;
+	setDate();
+	setStatusCode(oss.str());
+	switch(status_code){
+		case 400:
+			setReasonPhrase("Bad Request");
+			setConnection("keep-alive");
+			openBodyFd("errors/400.html");
+			appendBody(getBodyStr());
+			setContentType();
+			setContentLength();
+			close(_body_fd);
+		case 403:
+		case 404:
+		case 408:
+		case 413:
+		case 414:
+		case 500:
+		case 501:
+		case 502:
+		case 504:
+		case 505:
+	}
+	setConnection("keep-alive");
+}
+
+void HttpResponse::openBodyFd(const std::string& filename){
+	_body_fd = open(filename.c_str(), O_RDONLY);
+	if (_body_fd < 0)
+		return ;
 }
 
 void HttpResponse::setStartLine(){
