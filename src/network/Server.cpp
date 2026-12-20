@@ -84,8 +84,7 @@ void Server::acceptClient(int listenFd)
     int client_fd = accept(listenFd, NULL, NULL);
     if (client_fd == -1)
     {
-        if (errno != EAGAIN && errno != EWOULDBLOCK)
-            perror("Accept");
+        perror("Accept");
         return;
     }
 
@@ -284,11 +283,6 @@ bool Server::readClient(size_t index)
     }
     else 
     {
-        if(errno == EAGAIN || errno == EWOULDBLOCK)
-        {
-            // no data available, keep the client connected
-            return true;
-        }
         perror("Recv");
         return false;
     }
@@ -370,8 +364,6 @@ bool Server::writeClient(size_t index)
     }
     else 
     {
-        if(errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
-            return true; 
         perror("send");
         return false;
     }
@@ -608,8 +600,6 @@ void Server::run()
 
         if (readyFds == -1)
         {
-            if (errno == EINTR)
-                continue;
             perror("POLL");
             return;
         }

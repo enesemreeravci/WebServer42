@@ -156,8 +156,6 @@ std::string HttpMessage::getBodyStr() const{
 		else if (n == 0)
 			return out;
 		else{
-			if (errno == EINTR)
-				continue;
 			throw (std::exception());
 		}
 	}

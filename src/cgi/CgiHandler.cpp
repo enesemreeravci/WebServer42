@@ -67,7 +67,7 @@ bool CgiHandler::writeToStdin()
         }
         return false;
     }
-    if((written == -1) && (errno == EAGAIN || errno == EWOULDBLOCK))
+    if((written == -1))
         return false;
     
     Utils::closeFd(_inputFd);
@@ -87,7 +87,7 @@ bool CgiHandler::readFromStdout()
         return false;
     }
 
-    if((bytesRead == -1) && (errno == EAGAIN || errno == EWOULDBLOCK))
+    if((bytesRead == -1))
         return false;
     
     // eof or read error
