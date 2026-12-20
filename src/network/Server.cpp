@@ -1,86 +1,187 @@
 #include "../../include/network/Server.hpp"
 #include "../../include/cgi/CgiHandler.hpp"
+#include "../../include/utils/Utils.hpp"
+
+volatile sig_atomic_t g_running = 1;
 
 Server::Server() {}
 Server::~Server() 
 {
+    
+    // clean up all cgi process
+    std::map<int, Client>::iterator it;
+    for(it = _clients.begin(); it != _clients.end(); ++it)
+    {
+        cleanupClientCgi(it->second, true);
+    }
+    _clients.clear();
+
+    // clean up remaining fds
     for(size_t i = 0; i < _fds.size(); i++)
     {
-        if(_fds[i].fd != _socket.getFd())
-            close(_fds[i].fd);
+        close(_fds[i].fd);
     }
+    _fds.clear();
+    _listenFds.clear();
+    _listenFdToPort.clear();
+
+    
 }
 
-bool Server::initializeServer(int port)
+
+bool Server::setupListeninSocket(int port)
 {
-    if(!_socket.initializeSocket(port))
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd == -1)
         return false;
 
-    struct pollfd server_pfd;
-    server_pfd.fd = _socket.getFd();
-    server_pfd.events = POLLIN;
-    server_pfd.revents = 0;
+    int opt = 1;
+    if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1)
+    {
+        close(fd);
+        return false;
+    }
 
-    _fds.push_back(server_pfd);
+    struct sockaddr_in addr;
+    std::memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY); //or INADDR_LOOPBACK
 
+    if (bind(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0 ||
+        listen(fd, SOMAXCONN) < 0 ||
+        (!Utils::setNonBlocking(fd)))
+    {
+        close(fd);
+        return false;
+    }
+
+    _listenFds.push_back(fd);
+    _listenFdToPort[fd] = port;
+
+    struct pollfd pfd;
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
+    _fds.push_back(pfd);
     return true;
 }
 
-// handle incoming connections
-void Server::acceptClient()
-{
-    // for new client it will return a new FD
-    int client_fd = accept(_socket.getFd(), NULL, NULL);
 
-    
-    if(client_fd == -1)
+bool Server::isListeninSocket(int fd) const
+{
+    for(size_t i = 0; i < _listenFds.size(); i++)
     {
-        if(errno != EAGAIN && errno != EWOULDBLOCK)
+        if(_listenFds[i] == fd)
+            return true;
+    }
+    return false;
+}
+
+// handle incoming connections
+void Server::acceptClient(int listenFd)
+{
+    int client_fd = accept(listenFd, NULL, NULL);
+    if (client_fd == -1)
+    {
         perror("Accept");
         return;
     }
-    // if accept() successfull run here
-    Client client_obj(client_fd);
 
-    int flags = fcntl(client_fd, F_GETFL);
-    if(flags == -1)
+    if (!Utils::setNonBlocking(client_fd))
     {
-        perror("fcntl() F_GETFL");
         close(client_fd);
         return;
     }
-    else
-    {
-        int result = fcntl(client_fd, F_SETFL, flags | O_NONBLOCK);
-        if(result == -1)
-        {
-            perror("fcntl() F_SETFL");
-            close(client_fd);
-            return;
-        }
-        else
-        {
-            pollfd client_pfd;
-            client_pfd.fd = client_fd;
-            client_pfd.events = POLLIN;
-            client_pfd.revents = 0;
-            
-            // std::make_pair creates a pair (first = client_id, second_client_obj)
-            // insert() returns another pair
-            // we are storing successufuy created pair in our map which is _clients
-            bool inserted = _clients.insert(std::make_pair(client_fd, client_obj)).second;
-            // if key is already existed , no new entry was insreted and close the fd
-            if(inserted == false)
-            {
-                close(client_fd);
-                return;
-            }
-            _fds.push_back(client_pfd);
 
-            std::cout << "New client has successfully connected, FD is: " << client_fd << std::endl;
-        }
+    Client client_obj(client_fd);
+    client_obj.setServerPort(_listenFdToPort[listenFd]);
+    if (!_clients.insert(std::make_pair(client_fd, client_obj)).second)
+    {
+        close(client_fd);
+        return;
     }
 
+    pollfd client_pfd;
+    client_pfd.fd = client_fd;
+    client_pfd.events = POLLIN;
+    client_pfd.revents = 0;
+    _fds.push_back(client_pfd);
+
+    std::cout << "New client has successfully connected, FD is: " << client_fd << std::endl;
+}
+
+static std::string getReasonPhrase(int code)
+{
+    switch (code)
+    {
+        case 200: return "OK";
+        case 201: return "Created";
+        case 204: return "No Content";
+        case 301: return "Moved Permanently";
+        case 302: return "Found";
+        case 400: return "Bad Request";
+        case 403: return "Forbidden";
+        case 404: return "Not Found";
+        case 405: return "Method Not Allowed";
+        case 413: return "Payload Too Large";
+        case 500: return "Internal Server Error";
+        case 501: return "Not Implemented";
+        default:  return "OK";
+    }
+}
+
+std::string Server::buildHttpResponse(int statusCode, const std::string& body,
+                                      const std::string& contentType,
+                                      const std::string& extraHeaders) const
+{
+    std::ostringstream oss;
+    oss << "HTTP/1.1 " << statusCode << " " << getReasonPhrase(statusCode) << "\r\n";
+    if (!contentType.empty())
+        oss << "Content-Type: " << contentType << "\r\n";
+    oss << "Content-Length: " << body.size() << "\r\n";
+    if (!extraHeaders.empty())
+        oss << extraHeaders;
+    oss << "Connection: close\r\n\r\n";
+    oss << body;
+    return oss.str();
+}
+
+std::string Server::handleStaticRequest(const HttpRequest& request, const RouteResult& route) const
+{
+    const std::string& method = request.getMethod();
+
+    if (method == "GET")
+    {
+        struct stat st;
+        if (stat(route.resolvedPath.c_str(), &st) != 0 || S_ISDIR(st.st_mode))
+            return buildHttpResponse(404, "404 Not Found");
+
+        std::ifstream file(route.resolvedPath.c_str(), std::ios::in | std::ios::binary);
+        if (!file.is_open())
+            return buildHttpResponse(404, "404 Not Found");
+
+        std::ostringstream content;
+        content << file.rdbuf();
+        return buildHttpResponse(200, content.str(), "text/html");
+    }
+    else if (method == "POST")
+    {
+        std::ofstream file(route.resolvedPath.c_str(), std::ios::out | std::ios::binary);
+        if (!file.is_open())
+            return buildHttpResponse(500, "500 Internal Server Error");
+
+        std::string body = request.getBodyStr();
+        file.write(body.c_str(), body.size());
+        return buildHttpResponse(201, "201 Created");
+    }
+    else if (method == "DELETE")
+    {
+        if (std::remove(route.resolvedPath.c_str()) != 0)
+            return buildHttpResponse(404, "404 Not Found");
+        return buildHttpResponse(204, "");
+    }
+    return buildHttpResponse(405, "405 Method Not Allowed");
 }
 
 //handle existing clients   
@@ -99,35 +200,80 @@ bool Server::readClient(size_t index)
     
     if (bytesReceived > 0)
     {
-        std::cout << "Client's FD is: " << _fds[index].fd << std::endl;
-        std::cout << "Message from client: ";
-        std::cout.write(buffer, bytesReceived);
-        std::cout << std::endl;
-        // it->first gives us client's FD(int)
-        // it->second gives us exisiting Client object
-        it->second.appendInput(buffer, bytesReceived); // accumulates recevied bytes from multiple recv() calls
-        const std::string& input =  it->second.getInputBuffer(); // get the accumalted inputbuffer
-        size_t position = input.find("\r\n\r\n"); // search for the end of HTTP headers
-        if(position != std::string::npos && !it->second.isResponseQueued()) // did we find the end of the http headears?
+        Client& client = it->second;
+        client.appendInput(buffer, bytesReceived);
+
+        if (client.isResponseQueued() || client.getCgi() != NULL)
+            return true;
+
+        bool isComplete = false;
+        try
         {
-            std::cout << "HTTP header terminator found" << std::endl;
-            const std::string fixedHttpResponse =
-                        "HTTP/1.1 200 OK\r\n"
-                        "Content-Type: text/plain\r\n"
-                        "Content-Length: 5\r\n"
-                        "Connection: close\r\n"
-                        "\r\n"
-                        "Hello";
-            if(!queueResponse(index, fixedHttpResponse))
+            HttpParser& parser = client.getParser();
+            HttpRequest& request = client.getRequest();
+            std::string& rawInput = client.getMutableInputBuffer();
+
+            int emptyPasses = 0;
+            while (!isComplete)
             {
-                std::cerr << "Could not queue response for FD " << client_fd << std::endl;
+                size_t beforeSize = rawInput.size();
+                isComplete = parser.parseHttpMessage(rawInput, request);
+                if (!isComplete && rawInput.size() == beforeSize)
+                {
+                    if(++emptyPasses >= 2)
+                    break;
+                } 
+                else
+                {
+                    emptyPasses = 0;
+                }
             }
-            else
-            {
-                it->second.markResponseQueued();
-            }
-        
         }
+        catch (const HttpParser::parserException& e)
+        {
+            std::string errResp = buildHttpResponse(400, std::string("400 Bad Request: ") + e.what());
+            if (queueResponse(index, errResp))
+                client.markResponseQueued();
+            return true;
+        }
+
+        if (!isComplete)
+            return true;
+
+        const HttpRequest& request = client.getRequest();
+        RouteResult route = _router.resolve(_configs, client.getServerPort(), request);
+
+        if (route.statusCode != 0)
+        {
+            std::string extraHeaders;
+            if ((route.statusCode == 301 || route.statusCode == 302) && route.location)
+                extraHeaders = "Location: " + route.location->redirectUrl + "\r\n";
+
+            std::string body = Utils::toString(route.statusCode) + " " + getReasonPhrase(route.statusCode);
+            std::string resp = buildHttpResponse(route.statusCode, body, "text/plain", extraHeaders);
+            if (queueResponse(index, resp))
+                client.markResponseQueued();
+            return true;
+        }
+
+        if (route.isCgi)
+        {
+            std::string interpreter = (route.location) ? route.location->cgiPass : "";
+            std::vector<std::string> envVars = CgiHandler::buildEnv(request, route);
+            std::string reqBody = request.getBodyStr();
+
+            if (!startCgiForClient(client_fd, route.resolvedPath, interpreter, envVars, reqBody))
+            {
+                std::string errResp = buildHttpResponse(500, "500 Internal Server Error");
+                if (queueResponse(index, errResp))
+                    client.markResponseQueued();
+            }
+            return true;
+        }
+
+        std::string staticResp = handleStaticRequest(request, route);
+        if (queueResponse(index, staticResp))
+            client.markResponseQueued();
         return true;
     }
     else if(bytesReceived == 0)
@@ -137,24 +283,25 @@ bool Server::readClient(size_t index)
     }
     else 
     {
-        if(errno == EAGAIN || errno == EWOULDBLOCK)
-        {
-            // no data available, keep the client connected
-            return true;
-        }
         perror("Recv");
         return false;
     }
-    
 }
 
 void Server::removeClient(size_t index)
 {
-    int client_fd = _fds[index].fd; 
-    std::cout << "Server closing client FD: " << client_fd << std::endl;
-    _clients.erase(client_fd);      // removes the client's stored data and state
-    close(_fds[index].fd); // relases the os's socker descriptor
-    _fds.erase(_fds.begin() + index); // stops our event loop from monitoring that FD
+    int client_fd = _fds[index].fd;
+    std::cout << "Server closing client Fd: " << client_fd << std::endl;
+
+    std::map<int, Client>::iterator it = _clients.find(client_fd);
+
+    if(it != _clients.end())
+    {
+        cleanupClientCgi(it->second, true);
+        _clients.erase(it);
+    }
+    removePollFd(client_fd);
+    close(client_fd);
 }
 
 bool Server::queueResponse(size_t index, const std::string& response)
@@ -205,7 +352,8 @@ bool Server::writeClient(size_t index)
         if(!client.hasPendingOutput()) // if it returns false. all response bytes have been sent
         {
             _fds[index].events &= ~POLLOUT; // if no bytes remain, events &= ~pollout stops monitoring this cleitn for write readiness
-            return false;
+            client.reset();
+            return true; // keep the connection open 
         }  
         return true;
     }
@@ -216,8 +364,6 @@ bool Server::writeClient(size_t index)
     }
     else 
     {
-        if(errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
-            return true; 
         perror("send");
         return false;
     }
@@ -227,195 +373,281 @@ bool Server::writeClient(size_t index)
 
 // add a cgi fd to both type and _fds
 // so the event loop knows its type and can monitor it
-void Server::registerCgiFd(int fd, FdType type)
+
+void Server::registerCgiPipe(int pipeFd, int clientFd, short events)
 {
-    _cgiFds[fd] = type;
+    if(pipeFd == -1)
+        return;
 
-    struct pollfd cgi;
-    cgi.fd = fd;
-    if(type == CGI_INPUT)
-        cgi.events = POLLOUT;
-    else if(type == CGI_OUTPUT)
-        cgi.events = POLLIN;
-    cgi.revents = 0;
+    struct pollfd pfd;
+    pfd.fd = pipeFd;
+    pfd.events = events;
+    pfd.revents = 0;
 
-    _fds.push_back(cgi);
+    _fds.push_back(pfd);
+
+    _cgiToClientFd[pipeFd] = clientFd;
 }
 
-void Server::unregisterCgiFd(int fd)
+void Server::enableClientPollout(int clientFd)
 {
-    _cgiFds.erase(fd);
-
-    std::vector<struct pollfd>::iterator it = _fds.begin();
-    while(it != _fds.end())
+    for(size_t i = 0; i < _fds.size(); ++i)
     {
-        if(it->fd == fd)
+        if(_fds[i].fd == clientFd)
         {
-            _fds.erase(it);
+            _fds[i].events |= POLLOUT;
             break;
         }
-        it++;
     }
 }
 
 void Server::checkPendingCgi()
 {
-    std::vector<CgiHandler*>::iterator it = _pendingReap.begin(); 
-
-    while (it != _pendingReap.end())
+    std::map<int, Client>::iterator it;
+    
+    for(it = _clients.begin(); it != _clients.end(); ++it)
     {
-        CgiHandler* cgi = *it;
-        ReapResult res = cgi->reapChild();
-        if(res == REAP_FINISHED)
+        int clientFd = it->first;
+        Client& client = it->second;
+        CgiHandler* cgi = client.getCgi();
+        if(cgi == NULL)
+            continue;
+        
+        if(cgi->isTimedOut(10)) // timeout check, 10 sec
         {
-            delete cgi;
-            it =  _pendingReap.erase(it);
-            std::cout << "Pending CGI child reaped" << std::endl;
+            cleanupClientCgi(client, true);
+
+            std::string timeoutReap = 
+                "HTTP/1.1 504 Gateway Timeout\r\n"
+                "Content-Type: text/plain\r\n"
+                "Content-Length: 19\r\n\r\n"
+                "504 Gateway Timeout";
+
+            client.setOutput(timeoutReap);
+            client.markResponseQueued();
+            enableClientPollout(clientFd);
+            continue;
         }
-        else
+
+        // if output pipe has closed, EOF
+        if(cgi->getOutputFd() == -1)
         {
-            ++it;
+            ReapResult status = cgi->reapChild();
+            if(status == REAP_FINISHED || status == REAP_ERROR)
+            {
+                std::string cgiOutput = cgi->getOutputBuffer(); // copy the ouput
+                cleanupClientCgi(client, false); // clean and termiante it
+
+                std::string response;
+                if(status == REAP_ERROR)
+                {
+                    response =
+                    "HTTP/1.1 502 Bad Gateway\r\n"
+                    "Content-Type: text/plain\r\n"
+                    "Content-Length: 15\r\n\r\n"
+                    "502 Bad Gateway";
+                }
+                else
+                {
+                    response =  CgiHandler::formatResponse(cgiOutput);
+                }
+            
+                client.setOutput(response);
+                client.markResponseQueued();
+                enableClientPollout(clientFd);
+            }
         }
     }
+}
+void Server::removePollFd(int fd)
+{
+    _cgiToClientFd.erase(fd);
+    for(size_t i = 0; i < _fds.size(); i++)
+    {
+        if(_fds[i].fd == fd)
+        {
+            _fds.erase(_fds.begin() + i);
+            break;
+        } 
+    }
+}
+
+void Server::cleanupClientCgi(Client& client, bool terminate)
+{
+    CgiHandler* cgi = client.getCgi();
+
+    if(cgi == NULL)
+        return;
+
+    if(cgi->getInputFd() != -1)
+        removePollFd(cgi->getInputFd());
+    if(cgi->getOutputFd() != -1)
+        removePollFd(cgi->getOutputFd());
+
+    if(terminate)
+        cgi->terminateChild();
+    delete cgi;
+    client.setCgi(NULL);
     
 }
 
-void Server::removeCgi(int clientFd)
+bool Server::HandleCgiPipeEvent(size_t index, size_t& monitoredCount)
 {
-    std::map<int, CgiHandler*>::iterator it =  _activeCgi.find(clientFd);
-    if(it == _activeCgi.end())
-        return;
+    int currentFd = _fds[index].fd;
+    short revents = _fds[index].revents;
 
-    CgiHandler* cgi = it->second;
-    if(cgi == NULL)
-        return;
-    
-    
-    int inputfd = cgi->getInputFd();
-    int outputfd = cgi->getOutputFd();
+    int clientFd = _cgiToClientFd[currentFd];
+    std::map<int, Client>::iterator clientIt = _clients.find(clientFd);
+    CgiHandler* cgi = (clientIt != _clients.end()) ? clientIt->second.getCgi() : NULL;
 
-    if(inputfd != -1)
-        unregisterCgiFd(inputfd);
-    if(outputfd != -1)
-        unregisterCgiFd(outputfd);
-
-    ReapResult res = cgi->reapChild();
-    if(res == REAP_RUNNING)
+    if (cgi == NULL)
     {
-        std::cout << "CGI child still running" << std::endl;
-        if(cgi->isCancelRequested() == false)
+        removePollFd(currentFd);
+        --monitoredCount;
+        return true;
+    }
+
+    if ((revents & POLLOUT) && currentFd == cgi->getInputFd())
+    {
+        if (cgi->writeToStdin())
         {
-            if(cgi->terminateChild() == false)
-                perror("SIGTERM failed");
+            removePollFd(currentFd);
+            --monitoredCount;
+            return true;
         }
-        _pendingReap.push_back(cgi);
-        _activeCgi.erase(it);
-        return;
-        
     }
-    else if(res == REAP_FINISHED)
+
+    if ((revents & (POLLIN | POLLHUP | POLLERR)) && currentFd == cgi->getOutputFd())
     {
-        std::cout << "CGI child successfully reaped" << std::endl;
+        if (cgi->readFromStdout())
+        {
+            removePollFd(currentFd);
+            --monitoredCount;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool Server::HandleClientEvent(size_t index, size_t& monitoredCount)
+{
+    short revents = _fds[index].revents;
+    bool shouldRemoveClient = false;
+
+    if (revents & POLLIN)
+    {
+        if (!readClient(index))
+            shouldRemoveClient = true;
+    }
+
+    if ((revents & POLLOUT) && !shouldRemoveClient)
+    {
+        if (!writeClient(index))
+            shouldRemoveClient = true;
+    }
+
+    if ((revents & (POLLERR | POLLHUP | POLLNVAL)) && !(revents & POLLIN))
+    {
+        shouldRemoveClient = true;
+    }
+
+    if (shouldRemoveClient)
+    {
+        removeClient(index);
+        --monitoredCount;
+        return true;
+    }
+
+    return false;
+}
+
+bool Server::startCgiForClient(int clientFd, const std::string& scriptPath,
+                                             const std::string& interpreterPath,
+                                             const std::vector<std::string>& envVars,
+                                             const std::string& requestBody)
+{
+
+    std::map<int, Client>::iterator it = _clients.find(clientFd);
+    if(it == _clients.end())
+        return false;
+    Client& client = it->second;
+
+    if(client.getCgi() != NULL)
+        return false;    // already there is active cgi client
+
+    CgiHandler* cgi = new CgiHandler();
+    cgi->setInputBuffer(requestBody);
+
+    if(!cgi->startProcess(scriptPath, interpreterPath, envVars))
+    {
         delete cgi;
-        _activeCgi.erase(it);
+        return false;
     }
-    else if(res == REAP_ERROR)
-    {
-        std::cout << "CGI child reap error" << std::endl; 
-    }
-    
+
+    client.setCgi(cgi);
+
+    registerCgiPipe(cgi->getInputFd(), clientFd, POLLOUT);
+    registerCgiPipe(cgi->getOutputFd(), clientFd, POLLIN);
+    return true;
 }
 
 void Server::run()
 {
-    while(true)
+    while (g_running)
     {
         int readyFds = poll(&_fds[0], _fds.size(), 100);
-        
-        if(readyFds == -1)
+
+        if (readyFds == -1)
         {
-            if(errno == EINTR)
-            continue;
-            perror("poll");
+            perror("POLL");
             return;
         }
-        
+
         checkPendingCgi();
-        // Number of FDs that existed when poll() returned
+
         size_t monitoredCount = _fds.size();
 
-        for(size_t i = 0; i < monitoredCount; )
+        for (size_t i = 0; i < monitoredCount; )
         {
-            bool shouldRemoveClient = false;
-            
-            // pollin meeans socket is ready for a read operation
-            if(_fds[i].revents & POLLIN)
-            {
-                std::cout << "FD " << _fds[i].fd
-                          << " is ready for reading" << std::endl;
+            int currentFd = _fds[i].fd;
 
-                if(_fds[i].fd == _socket.getFd()) // listening socket
-                {
-                    acceptClient();
-                    
-                }
-                else if(_clients.find(_fds[i].fd) != _clients.end()) // known client
-                {
-                    if(!readClient(i))
-                        shouldRemoveClient = true;
-                }
-                else if (_cgiFds.find(_fds[i].fd) != _cgiFds.end()) 
-                {
-                    if(_cgiFds[_fds[i].fd] == CGI_OUTPUT)
-                    {
-                        std::cout << "CGI output ready to read" << std::endl;
-                    }
-                    else
-                    {
-                        std::cout << "Unexpected CGI pipe type" << std::endl;
-                    }
-                }
-                else // unknown fd
-                {
-                    std::cout << "Unknown FD" << std::endl;
-                }
-            }
-            if(_fds[i].revents & POLLOUT)
+            if (_cgiToClientFd.find(currentFd) != _cgiToClientFd.end())
             {
-                std::cout << "FD " <<  _fds[i].fd << " is ready to write" << std::endl;
-                
-
-                if(_clients.find(_fds[i].fd) != _clients.end() && !shouldRemoveClient)
-                {
-                    if(writeClient(i) == false)
-                        shouldRemoveClient = true;
-                }
-                else if(_cgiFds.find(_fds[i].fd) != _cgiFds.end())
-                {
-                    if(_cgiFds[_fds[i].fd] == CGI_INPUT)
-                        std::cout << "CGI input ready  for writing" << std::endl;
-                }
+                if (HandleCgiPipeEvent(i, monitoredCount))
+                    continue;
             }
-            // POLLIN - A read operation can proceed
-            // POLLOUT - writing is now possible
-            // POLLHUP - A hangup has occurred
-            // POLLERR - A socket error occurred
-            // POLLNVAL - THe file descripto is invalid
-            // we inspect revents because multiple flags can appear together
-            // it handles client disconnection and error events
-            if(_clients.find(_fds[i].fd) != _clients.end() && 
-            (_fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) && 
-            !(_fds[i].revents & POLLIN))
+            else if ((_fds[i].revents & POLLIN) && isListeninSocket(currentFd))
             {
-                shouldRemoveClient = true;
+                acceptClient(currentFd);
             }
-            if(shouldRemoveClient)
+            else if (_clients.find(currentFd) != _clients.end())
             {
-                removeClient(i);
-                --monitoredCount;
-                continue;
+                if (HandleClientEvent(i, monitoredCount))
+                    continue;
             }
             ++i;
         }
     }
+}
+
+bool Server::initServers(const std::vector<ServerConfig>& configs)
+{
+    _configs = configs;
+    std::vector<int> boundPorts;
+    std::vector<ServerConfig>::iterator it = _configs.begin();
+
+
+    while(it != _configs.end())
+    {
+        int port = it->port;
+        if (std::find(boundPorts.begin(), boundPorts.end(), port) == boundPorts.end())
+        {
+            if(setupListeninSocket(port) == false)
+                return false;
+            boundPorts.push_back(port);
+        }
+        ++it;
+    }
+    return true;
 }

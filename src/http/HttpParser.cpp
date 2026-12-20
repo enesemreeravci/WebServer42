@@ -649,7 +649,7 @@ bool HttpParser::validateConnectionField(std::list<std::string>& value){
 	if (value.size() != 1)
 		throw (parserException("17"));
 	toLower(value.front());
-	if (value.front() != "close" || value.front() != "keep-alive")
+	if (value.front() != "close" && value.front() != "keep-alive")
 		throw (parserException("18"));
 	return true;
 }

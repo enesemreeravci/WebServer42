@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebServer42 - CGI Runner</title>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; line-height: 1.5; }
+        .container { max-width: 860px; margin: 0 auto; }
+
+        nav { display: flex; gap: 0.75rem; margin-bottom: 2rem; border-bottom: 1px solid #334155; padding-bottom: 1rem; }
+        nav a { color: #94a3b8; text-decoration: none; font-weight: 600; padding: 0.45rem 0.9rem; border-radius: 6px; transition: all 0.15s ease; }
+        nav a:hover { color: #f8fafc; background: #1e293b; }
+        nav a.active { color: #38bdf8; background: #1e293b; }
+
+        h1 { font-size: 1.65rem; margin: 0 0 0.4rem 0; color: #f8fafc; }
+        .lead { color: #94a3b8; margin: 0 0 1.5rem 0; font-size: 0.95rem; }
+        h3 { font-size: 1.1rem; margin: 0 0 1rem 0; color: #e2e8f0; }
+
+        .box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+        .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+        @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+
+        label { display: block; margin-bottom: 0.35rem; color: #cbd5e1; font-size: 0.88rem; font-weight: 500; }
+        input[type="number"], input[type="text"], select {
+            width: 100%;
+            padding: 0.65rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 0.95rem;
+        }
+        input:focus, select:focus { outline: none; border-color: #38bdf8; }
+
+        .preview-url {
+            background: #020617;
+            border: 1px solid #334155;
+            padding: 0.6rem 0.9rem;
+            border-radius: 8px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.88rem;
+            color: #7dd3fc;
+            margin-bottom: 1rem;
+            word-break: break-all;
+        }
+
+        button {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            padding: 0.65rem 1.25rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.92rem;
+            transition: background 0.15s ease;
+        }
+        button:hover { background: #0369a1; }
+        button.secondary { background: #475569; }
+        button.secondary:hover { background: #64748b; }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.65rem;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+        }
+        .status-ok { background: #065f46; color: #6ee7b7; }
+        .status-err { background: #7f1d1d; color: #fca5a5; }
+
+        .rendered {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            min-height: 52px;
+        }
+        pre {
+            background: #020617;
+            border: 1px solid #334155;
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            color: #38bdf8;
+            font-size: 0.86rem;
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+        code { background: #0f172a; padding: 0.15rem 0.4rem; border-radius: 4px; color: #7dd3fc; font-size: 0.88em; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <nav>
+            <a href="/index.html">Dashboard</a>
+            <a href="/upload.html">Upload &amp; Delete</a>
+            <a href="/cgi.html" class="active">CGI Runner</a>
+        </nav>
+
+        <h1>Python CGI Runner</h1>
+        <p class="lead">Send <code>GET</code> requests with query parameters to your CGI scripts and inspect both the rendered HTML and raw HTTP response.</p>
+
+        <!-- 1. Hesap Makinesi (calc.py) -->
+        <div class="box">
+            <h3>1. Calculator CGI Test (<code>/cgi-bin/calc.py</code>)</h3>
+            <div class="row">
+                <div>
+                    <label for="numA">Number A (<code>a</code>)</label>
+                    <input type="number" id="numA" value="10" step="any" oninput="updatePreview()">
+                </div>
+                <div>
+                    <label for="op">Operation (<code>op</code>)</label>
+                    <select id="op" onchange="updatePreview()">
+                        <option value="add">add (+)</option>
+                        <option value="sub">sub (-)</option>
+                        <option value="mul">mul (*)</option>
+                        <option value="div">div (/)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="numB">Number B (<code>b</code>)</label>
+                    <input type="number" id="numB" value="5" step="any" oninput="updatePreview()">
+                </div>
+            </div>
+
+            <label>Request URL (live preview):</label>
+            <div id="urlPreview" class="preview-url">GET /cgi-bin/calc.py?a=10&amp;b=5&amp;op=add</div>
+
+            <div class="btn-group">
+                <button type="button" onclick="runCalc()">Run calc.py</button>
+                <button type="button" class="secondary" onclick="openCalcTab()">Open in New Tab</button>
+            </div>
+        </div>
+
+        <!-- 2. Özel CGI Script Testi -->
+        <div class="box">
+            <h3>2. Custom CGI Request</h3>
+            <label for="customPath">CGI Path &amp; Query String:</label>
+            <input type="text" id="customPath" value="/cgi-bin/calc.py?a=6&b=7&op=mul" style="margin-bottom: 1rem;">
+            <button type="button" onclick="runCustom()">Send GET Request</button>
+        </div>
+
+        <!-- 3. Sonuç / Response -->
+        <div class="box">
+            <h3>Server Response</h3>
+            <div id="statusBadge"></div>
+
+            <label>Rendered Output (HTML Preview):</label>
+            <div id="renderedOutput" class="rendered">
+                <span style="color:#94a3b8;">Waiting for CGI execution...</span>
+            </div>
+
+            <label>Raw HTTP Details (Headers + Body):</label>
+            <pre id="rawOutput">No request sent yet.</pre>
+        </div>
+    </div>
+
+    <script>
+        function getCalcUrl() {
+            const a = document.getElementById('numA').value;
+            const b = document.getElementById('numB').value;
+            const op = document.getElementById('op').value;
+            return `/cgi-bin/calc.py?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&op=${encodeURIComponent(op)}`;
+        }
+
+        function updatePreview() {
+            document.getElementById('urlPreview').textContent = `GET ${getCalcUrl()}`;
+        }
+
+        function openCalcTab() {
+            window.open(getCalcUrl(), '_blank');
+        }
+
+        async function executeCgi(url) {
+            const badge = document.getElementById('statusBadge');
+            const rendered = document.getElementById('renderedOutput');
+            const raw = document.getElementById('rawOutput');
+
+            badge.innerHTML = '';
+            rendered.innerHTML = '<span style="color:#94a3b8;">Running CGI...</span>';
+            raw.textContent = `Sending GET ${url} ...`;
+
+            try {
+                const start = performance.now();
+                const res = await fetch(url);
+                const elapsed = Math.round(performance.now() - start);
+                const body = await res.text();
+
+                const statusClass = res.ok ? 'status-ok' : 'status-err';
+                badge.innerHTML = `<span class="status-badge ${statusClass}">HTTP ${res.status} ${res.statusText} (${elapsed} ms)</span>`;
+
+                // CGI çıktısını HTML olarak güvenli bir şekilde önizle
+                rendered.innerHTML = body;
+
+                let headersText = '';
+                res.headers.forEach((value, key) => {
+                    headersText += `${key}: ${value}\n`;
+                });
+
+                raw.textContent = `GET ${url}\n\n--- Response Headers ---\n${headersText}\n--- Response Body ---\n${body}`;
+            } catch (err) {
+                badge.innerHTML = `<span class="status-badge status-err">Network Error</span>`;
+                rendered.innerHTML = `<span style="color:#fca5a5;">${err.message}</span>`;
+                raw.textContent = `Error: ${err.message}`;
+            }
+        }
+
+        function runCalc() {
+            executeCgi(getCalcUrl());
+        }
+
+        function runCustom() {
+            const path = document.getElementById('customPath').value.trim();
+            if (!path) return;
+            executeCgi(path.startsWith('/') ? path : '/' + path);
+        }
+    </script>
+</body>
+</html>
