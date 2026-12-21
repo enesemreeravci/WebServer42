@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/20 16:25:16 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/20 16:35:51 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/21 14:48:55 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,9 +23,9 @@ MimeTable::MimeTable(){
     	{"css",         "text/css"},
     	{"js",          "text/javascript"},
     	{"mjs",         "text/javascript"},
-    	{"txt",         "text/plain"},
-    	{"csv",         "text/csv"},
-    	{"md",          "text/markdown"},
+    	{"txt",         "text/plain; charset=utf-8"},
+    	{"csv",         "text/csv; charset=utf-8"},
+    	{"md",          "text/markdown; charset=utf-8"},
     	{"xml",         "application/xml"},
 
     	// Data & web artifacts
@@ -77,7 +77,7 @@ MimeTable::MimeTable(){
 	    {"xls",         "application/vnd.ms-excel"},
 	    {"xlsx",        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
 	    {"ppt",         "application/vnd.ms-powerpoint"},
-	    {"pptx",        "application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+	    {"pptx",        "application/vnd.openxmlformats-officedocument.presetoLower(ntationml.presentation"},
 
     	// Archives & generic binary
     	{"zip",         "application/zip"},
@@ -90,6 +90,40 @@ MimeTable::MimeTable(){
 
 	const std::size_t count = sizeof(kDefaults) / sizeof(kDefaults[0]);
     for (std::size_t i = 0; i < count; ++i) {
-            _types[kDefaults[i].ext] = kDefaults[i].type;
+            _mime_table[kDefaults[i].ext] = kDefaults[i].type;
     }
+}
+
+MimeTable::~MimeTable(){};
+
+void MimeTable::addType(const std::string& ext, const std::string& type){
+	_mime_table[ext] = type;
+}
+
+const std::string MimeTable::getType(const std::string& filepath){
+	std::string filename;
+	size_t filename_start = filepath.rfind('/');
+	if (filename_start == std::string::npos)
+		filename = filepath;
+	else
+		filename = filepath.substr(filename_start + 1);
+
+	size_t ext_start = filename.rfind('.');
+	if (ext_start == std::string::npos || ext_start == 0 || ext_start + 1 >= filename.size())
+		return "application/octet-stream";
+
+	std::string ext = filename.substr(ext_start + 1);
+	toLower(ext);
+	std::map<std::string, std::string>::const_iterator cit = _mime_table.find(ext);
+	if (cit != _mime_table.cend())
+		return cit->second;
+	return "application/octet-stream";
+
+}
+
+static void toLower(std::string& str){
+	for (std::string::iterator it = str.begin(); it != str.end(); ++it){
+    	if (*it >= 'A' && *it <= 'Z')
+        	*it = static_cast<char>(*it + 'a' - 'A');
+	}
 }

@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/20 15:55:09 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/20 16:36:37 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/21 14:48:27 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,7 +22,7 @@ class MimeTable{
 		MimeTable();
 		~MimeTable();
 
-		void addType(std::string& ext, std::string& type);
-		void getType(const std::string& filepath);
+		void addType(const std::string& ext, const std::string& type);
+		const std::string getType(const std::string& filepath);
 };
 #endif

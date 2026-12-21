@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:12:34 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/15 14:40:17 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/21 18:13:26 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,6 +36,7 @@ class HttpMessage{
 		unsigned int	_instance;
 		header_t		_trailer;
 		
+		HttpMessage();
 		HttpMessage(unsigned int instance);
 		HttpMessage(const HttpMessage& other);
 	public:
@@ -45,6 +46,7 @@ class HttpMessage{
 		const std::string&	getStartLine() const;
 		header_t&			getHeader();
 		const std::string	getHeaderStr() const;
+		const std::string	getFormatedHeaderStr() const;
         const std::string	getBody() const;
 		const int&			getBodyFd() const;
 		const unsigned int&	getInstance() const;

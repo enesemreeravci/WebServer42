@@ -6,11 +6,13 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/15 14:55:42 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/21 18:12:09 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpMessage.hpp"
+
+HttpMessage::HttpMessage(){}
 
 HttpMessage::HttpMessage(unsigned int instance)
 	: _start_line("")
@@ -68,6 +70,29 @@ const std::string HttpMessage::getHeaderStr() const{
 				cur_field.append(", ");
 		}
 		header_str.append(cur_field + "\n");
+	}
+	return header_str;
+}
+
+const std::string HttpMessage::getFormatedHeaderStr() const{
+	std::string header_str;
+
+	typedef std::list<std::string>::const_iterator list_citer_t;
+	typedef header_t::const_iterator map_citer_t;
+
+	for (map_citer_t mcit = _header.begin(); mcit != _header.end(); ++mcit){
+		std::string cur_field;
+		const std::string& field_name = mcit->first;
+		const std::list<std::string>& field_values = mcit->second;
+		cur_field.append(field_name);
+		cur_field += ": ";
+
+		for (list_citer_t lcit = field_values.begin(); lcit != field_values.end(); ++lcit){
+			cur_field.append(*lcit);
+			if (*lcit != *field_values.rbegin())
+				cur_field.append(", ");
+		}
+		header_str.append(cur_field + "\r\n");
 	}
 	return header_str;
 }
