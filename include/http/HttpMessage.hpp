@@ -44,7 +44,8 @@ class HttpMessage{
 		virtual ~HttpMessage();
 
 		const std::string&	getStartLine() const;
-		header_t&			getHeader();
+		header_t& 	getHeader();
+		const header_t&			getHeader() const;
 		const std::string	getHeaderStr() const;
 		const std::string	getFormatedHeaderStr() const;
         const std::string	getBody() const;

@@ -51,6 +51,10 @@ header_t& HttpMessage::getHeader(){
 	return _header;
 }
 
+const header_t& HttpMessage::getHeader() const{
+	return _header;
+}
+
 const std::string HttpMessage::getHeaderStr() const{
 	std::string header_str;
 
@@ -177,8 +181,6 @@ std::string HttpMessage::getBodyStr() const{
 		else if (n == 0)
 			return out;
 		else{
-			if (errno == EINTR)
-				continue;
 			throw (std::exception());
 		}
 	}
