@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/21 13:39:13 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/22 18:36:04 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -32,6 +32,9 @@
 # include "HttpRequest.hpp"
 # include "HttpResponse.hpp"
 # include "HttpRequestTarget.hpp"
+# include "ServerConfig.hpp"
+# include "LocationConfig.hpp"
+# include "Router.hpp"
 
 enum RequestTargetType {Origin_form, Absolute_form, Invalid_form};
 enum HttpMessageType {Request, Response, Invalid};
@@ -67,7 +70,7 @@ class HttpParser{
 		bool isValidReasonPhrase(const std::string& reason_phrase) const;
 		
 		bool isValidOriginForm(const HttpRequestTarget& target);
-		bool isValidPath(const std::string& path);
+		//bool isValidPath(const std::string& path);
 		bool isValidPort(const std::string& port);
 		bool checkHostUserinfo(const std::string& host);
 		bool checkHostIpv6(const std::string& host);

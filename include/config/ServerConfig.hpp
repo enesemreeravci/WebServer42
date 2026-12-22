@@ -5,24 +5,6 @@
 #include <vector>
 #include <map>
 
-// location /path {...} 
-struct LocationConfig
-{   
-    std::string path; // "/"  "/cgi-bin"
-    std::string root;
-    std::string index;
-    std::vector<std::string> allowedMethods; // get post delete
-    bool autoindex; // default false;
-    std::string uploadStore; 
-    std::string cgiExt; // .py
-    std::string cgiPass; // /usr/bin/python3
-    int redirectCode;
-    std::string redirectUrl;
-
-    LocationConfig();
-
-};
-
 struct ServerConfig
 {
     std::string host;

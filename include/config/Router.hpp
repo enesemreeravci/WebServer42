@@ -1,11 +1,12 @@
 #ifndef ROUTER_HPP
-#define ROUTER_HPP
+# define ROUTER_HPP
 
-#include "ServerConfig.hpp"
-#include "../http/HttpRequest.hpp"
-#include "../http/HttpRequestTarget.hpp"
-#include <vector>
-#include <string>
+# include <vector>
+# include <string>
+# include "ServerConfig.hpp"
+# include "LocationConfig.hpp"
+# include "HttpRequest.hpp"
+# include "HttpRequestTarget.hpp"
 
 struct RouteResult
 {
@@ -30,7 +31,7 @@ class Router
         std::string buildFilePath(const LocationConfig& loc, const std::string& cleanPath) const;
         const ServerConfig& matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const;
         const LocationConfig* matchLocation(const ServerConfig& server, const std::string& cleanPath) const;
-    
+        void    setFallbackLocation(RouteResult& result, const HttpRequest& request);
     public:
 
         Router();

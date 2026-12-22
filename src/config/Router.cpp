@@ -126,17 +126,24 @@ const LocationConfig* Router::matchLocation(const ServerConfig& server, const st
     return bestMatch;   
 }
 
+void Router::setFallbackLocation(RouteResult& result, const HttpRequest& request){
+    const HttpRequestTarget& reqTarget = request.getTarget();
+    std::string cleanPath = reqTarget.getPath();
+    if (cleanPath.empty())
+        cleanPath = extractPath(reqTarget.getTarget());
+    const LocationConfig* matchedLoc = matchLocation(server, cleanPath);
+    if (matchedLoc != NULL)
+        result.fallbackLocation = *matchedLoc;
+    if (result.fallbackLocation.root.empty())
+        result.fallbackLocation.root = server.root;
+    if (result.fallbackLocation.index.empty())
+        result.fallbackLocation.index = server.index;
+}
 
 RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const
 {
     RouteResult result;
 
-    // based on the current http part std::map is designed like this 
-    // typedef std::map<std::string, std::list<std::string> > header_t;
-    // it is time to merge them I guess   
-
-
-    // TODO: Once HttpResponse status codes/enum are finalized,
     // map these status codes (301, 302, 405, 413) to HttpResponse's status type.
     const header_t& headers = request.getHeader();
     std::string hostHeader = "";

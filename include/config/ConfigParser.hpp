@@ -1,14 +1,15 @@
 #ifndef CONFIG_PARSER_HPP
-#define CONFIG_PARSER_HPP
+# define CONFIG_PARSER_HPP
 
+# include <string>
+# include <vector>
+# include <cctype>
+# include <fstream>
+# include <sstream>
+# include <stdexcept>
+# include "ServerConfig.hpp"
+# include "LocationConfig.hpp"
 
-#include "ServerConfig.hpp"
-#include <string>
-#include <vector>
-#include <cctype>
-#include <fstream>
-#include <sstream>
-#include <stdexcept>
 
 class ConfigParser
 {

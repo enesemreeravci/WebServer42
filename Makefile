@@ -3,7 +3,7 @@ PARSER_TEST = parser_test
 CXX = c++
 CXXFLAGS = -g -Wall -Wextra -Werror -std=c++98
 
-INCLUDES = -Iinclude -Iinclude/network -Iinclude/http
+INCLUDES = -Iinclude -Iinclude/network -Iinclude/http -Iinclude/config -Iinclude/cgi
 
 OBJS_DIR = objs
 PARSER_OBJS_DIR = parser_objs

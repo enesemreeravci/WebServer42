@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/21 13:39:17 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/22 18:33:21 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -77,10 +77,10 @@ bool HttpParser::isValidMethod(const std::string& method) const{
 }
 
 bool HttpParser::isValidOriginForm(const HttpRequestTarget& target){
-	return(isValidPath(target.getPath()));
+	return(true);
 }
 
-bool HttpParser::isValidPath(const std::string& path){
+/*bool HttpParser::isValidPath(const std::string& path){
 	if (path.empty() || path == "" || path.find('?') != std::string::npos)
 		return false;
 	if (path == "/")
@@ -106,7 +106,7 @@ bool HttpParser::isValidPath(const std::string& path){
 		cur_dir = next_dir;
 	}
 	return true;
-}
+}*/
 
 bool HttpParser::isValidPort(const std::string& port){
 	if (port.empty() || port == "")
@@ -163,8 +163,6 @@ bool HttpParser::isValidAbsoluteForm(const HttpRequestTarget& target){
 	if (host.empty() || host == "" || !checkHostUserinfo(host) || !checkHostIpv6(host))
 		return false;
 	if (isValidPort(target.getPort()) == false)
-		return false;
-	if (isValidPath(target.getPath()) == false)
 		return false;
 	return true;
 }
@@ -320,7 +318,8 @@ RequestTargetType HttpParser::determineTargetForm(const std::string& target){
 
 	toLower(target_copy);
 	size_t http_patern = target_copy.find("http://");
-	if (http_patern == std::string::npos)
+	size_t https_patern = target_copy.find("https://");
+	if (http_patern == std::string::npos && https_patern == std::string::npos)
 		return Invalid_form;
 	else
 		return Absolute_form;
