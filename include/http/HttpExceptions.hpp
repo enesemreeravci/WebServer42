@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 21:39:55 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/16 16:37:19 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/22 15:37:32 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,58 +19,171 @@
 
 class BadRequestException: public std::exception{
 	private:
-		std::string _value = "400";
-		std::string _reason_phrase;
+		std::string 	_value;
+		HttpResponse	_res;
 	public:
 		BadRequestException();
-		BadRequestException(HttpRequest& req);
 		~BadRequestException();
 
 		const char *what() const throw();
 		
 		const std::string& getValue() const;
-		const std::string& getReasonPhrase() const;
-
-		HttpResponse generateResponse(int status_code);
+		const HttpResponse& getResponse() const;
 };
 
 class ForbiddenException: public std::exception{
-	int value = 403;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		ForbiddenException();
+		~ForbiddenException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class NotFoundException: public std::exception{
-	int value = 404;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		NotFoundException();
+		~NotFoundException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
+};
+
+class MethodNotAllowed: public std::exception{
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		MethodNotAllowed();
+		~MethodNotAllowed();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class RequestTimeoutException: public std::exception{
-	int value = 408;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		RequestTimeoutException();
+		~RequestTimeoutException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class ContentTooLargeException: public std::exception{
-	int value = 413;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		ContentTooLargeException();
+		~ContentTooLargeException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class URITooLongException: public std::exception{
-	int value = 414;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		URITooLongException();
+		~URITooLongException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
+};
+
+class ExpectationFailedException: public std::exception{
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		ExpectationFailedException();
+		~ExpectationFailedException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class InternalServerErrorException: public std::exception{
-	int value = 500;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		InternalServerErrorException();
+		~InternalServerErrorException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class NotImplementedException: public std::exception{
-	int value = 501;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		NotImplementedException();
+		~NotImplementedException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class BadGatewayException: public std::exception{
-	int value = 502;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		BadGatewayException();
+		~BadGatewayException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class GatewayTimeoutException: public std::exception{
-	int value = 504;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		GatewayTimeoutException();
+		~GatewayTimeoutException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 
 class HttpVersionNotSupportedException: public std::exception{
-	int value = 505;
+	private:
+		std::string		_value;
+		HttpResponse	_res;
+	public:
+		HttpVersionNotSupportedException();
+		~HttpVersionNotSupportedException();
+
+		const char *what() const throw();
+		const std::string& getValue() const;
+		const HttpResponse& getResponse() const;
 };
 #endif
