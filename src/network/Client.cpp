@@ -1,8 +1,15 @@
 #include "../../include/network/Client.hpp"
 
-Client::Client(int fd)
-    : _cgi(NULL), _fd(fd), _serverPort(0), _bytesSent(0), _responseQueued(false),
-      _parser(), _request(static_cast<unsigned int>(fd)) {}
+Client::Client(int fd, const std::vector<ServerConfig>& configs)
+    : _cgi(NULL)
+    , _fd(fd)
+    , _serverPort(0)
+    , _bytesSent(0)
+    , _responseQueued(false)
+    , _configs(configs)
+    , _parser(HttpParser(configs, 0))
+    , _request(static_cast<unsigned int>(fd))
+{}
 
 Client::~Client()
 {
@@ -75,7 +82,7 @@ void Client::reset()
     _outputBuffer.clear();
     _bytesSent = 0;
     _responseQueued = false;
-    _parser = HttpParser();
+    _parser = HttpParser(_configs, _serverPort);
     _request = HttpRequest(static_cast<unsigned int>(_fd));
 }
 
@@ -84,4 +91,7 @@ void Client::setServerPort(int port)
     _serverPort = port;
 }
 
+void Client::setParser(){
+    _parser = HttpParser(_configs, _serverPort);
+}
 int Client::getServerPort() const { return _serverPort; }

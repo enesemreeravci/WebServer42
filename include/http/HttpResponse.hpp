@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:23:31 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/21 18:10:48 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 20:57:57 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,10 +17,11 @@
 # include <list>
 # include <sys/stat.h>
 # include "HttpMessage.hpp"
-# include "HttpRequest.hpp"
 # include "utils/Utils.hpp"
 # include "HttpRequestTarget.hpp"
 # include "MimeTable.hpp"
+
+class HttpRequest;
 
 class HttpResponse: public HttpMessage{
 	private:
@@ -32,7 +33,7 @@ class HttpResponse: public HttpMessage{
 		bool setConnection(const std::string& type);//Recommended on 408 request timeout
 		bool setContentType(const std::string& filepath); // Sth about a MIME table
 		bool setContentLength();
-		bool setAllow();//Mandatory on 405 method not allowed
+		void setAllow();//Mandatory on 405 method not allowed
 		bool setLocation(const std::string& filepath);//Readirects on req targets that are directories
 
 		HttpResponse();

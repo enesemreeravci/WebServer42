@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/20 16:25:16 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/21 14:48:55 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 21:13:20 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -96,6 +96,14 @@ MimeTable::MimeTable(){
 
 MimeTable::~MimeTable(){};
 
+
+static void toLower(std::string& str){
+	for (std::string::iterator it = str.begin(); it != str.end(); ++it){
+    	if (*it >= 'A' && *it <= 'Z')
+        	*it = static_cast<char>(*it + 'a' - 'A');
+	}
+}
+
 void MimeTable::addType(const std::string& ext, const std::string& type){
 	_mime_table[ext] = type;
 }
@@ -115,15 +123,8 @@ const std::string MimeTable::getType(const std::string& filepath){
 	std::string ext = filename.substr(ext_start + 1);
 	toLower(ext);
 	std::map<std::string, std::string>::const_iterator cit = _mime_table.find(ext);
-	if (cit != _mime_table.cend())
+	if (cit != _mime_table.end())
 		return cit->second;
 	return "application/octet-stream";
 
-}
-
-static void toLower(std::string& str){
-	for (std::string::iterator it = str.begin(); it != str.end(); ++it){
-    	if (*it >= 'A' && *it <= 'Z')
-        	*it = static_cast<char>(*it + 'a' - 'A');
-	}
 }

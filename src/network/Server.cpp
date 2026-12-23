@@ -94,8 +94,9 @@ void Server::acceptClient(int listenFd)
         return;
     }
 
-    Client client_obj(client_fd);
+    Client client_obj(client_fd, _configs);
     client_obj.setServerPort(_listenFdToPort[listenFd]);
+    client_obj.setParser();
     if (!_clients.insert(std::make_pair(client_fd, client_obj)).second)
     {
         close(client_fd);
@@ -241,7 +242,7 @@ bool Server::readClient(size_t index)
             return true;
 
         const HttpRequest& request = client.getRequest();
-        RouteResult route = _router.resolve(_configs, client.getServerPort(), request);
+        const RouteResult route = request.getRoute();
 
         if (route.statusCode != 0)
         {

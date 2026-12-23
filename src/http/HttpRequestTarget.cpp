@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/09 16:40:32 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/09 16:43:21 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 20:51:41 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -62,4 +62,35 @@ void HttpRequestTarget::setQuery(const std::string& query){
 
 void HttpRequestTarget::setTarget(const std::string& target){
 	_target = target;
+}
+
+void HttpRequestTarget::normalizePath(){
+	size_t prev_dir_start = 1;
+	size_t i = 1;
+	size_t depth = 0;
+	while (i < _path.size()){
+		if (depth < 0)
+			throw (std::exception());
+
+		size_t dir_start = i;
+		size_t dir_end = _path.find('/', i);
+		if (dir_end == std::string::npos)
+			dir_end = _path.size();
+		std::string cur_dir = _path.substr(dir_start, dir_end - dir_start);
+		if (cur_dir.empty() || cur_dir == "")
+			++i;
+		else if (cur_dir == "../"){
+			_path.erase(prev_dir_start, cur_dir.size());
+			depth -= 1;
+			continue;
+		}
+		else if (cur_dir == "./" || cur_dir == "/"){
+			_path.erase(prev_dir_start, cur_dir.size());
+			continue;
+		}
+		else{
+			i = dir_end + 1;
+			depth += 1;
+		}
+	}
 }

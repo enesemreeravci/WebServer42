@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 15:21:52 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/22 15:37:32 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 21:17:20 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,7 +17,8 @@ BadRequestException::BadRequestException()
 	, _res(HttpResponse(400))
 {}
 
-BadRequestException::~BadRequestException(){}
+BadRequestException::~BadRequestException() throw()
+{}
 
 const char *BadRequestException::what() const throw(){
 	return "400: Bad Request\n";
@@ -36,7 +37,8 @@ ForbiddenException::ForbiddenException()
 	, _res(HttpResponse(403))
 {}
 
-ForbiddenException::~ForbiddenException(){}
+ForbiddenException::~ForbiddenException() throw()
+{} 
 
 const char *ForbiddenException::what() const throw(){
 	return "403: Forbidden\n";
@@ -55,7 +57,8 @@ NotFoundException::NotFoundException()
 	, _res(HttpResponse(404))
 {}
 
-NotFoundException::~NotFoundException(){}
+NotFoundException::~NotFoundException() throw()
+{}
 
 const char *NotFoundException::what() const throw(){
 	return "404: Not Found\n";
@@ -69,22 +72,23 @@ const HttpResponse& NotFoundException::getResponse() const{
 	return _res;
 }
 
-MethodNotAllowed::MethodNotAllowed()
+MethodNotAllowedException::MethodNotAllowedException()
 	: _value("405")
 	, _res(HttpResponse(405))
 {}
 
-MethodNotAllowed::~MethodNotAllowed(){}
+MethodNotAllowedException::~MethodNotAllowedException() throw()
+{}
 
-const char *MethodNotAllowed::what() const throw(){
+const char *MethodNotAllowedException::what() const throw(){
 	return "405: Method Not Allowed\n";
 }
 
-const std::string& MethodNotAllowed::getValue() const{
+const std::string& MethodNotAllowedException::getValue() const{
 	return _value;
 }
 
-const HttpResponse& MethodNotAllowed::getResponse() const{
+const HttpResponse& MethodNotAllowedException::getResponse() const{
 	return _res;
 }
 
@@ -93,7 +97,7 @@ RequestTimeoutException::RequestTimeoutException()
 	, _res(HttpResponse(408))
 {}
 
-RequestTimeoutException::~RequestTimeoutException(){}
+RequestTimeoutException::~RequestTimeoutException() throw() {}
 
 const char *RequestTimeoutException::what() const throw(){
 	return "408: Request Timeout\n";
@@ -112,7 +116,7 @@ ContentTooLargeException::ContentTooLargeException()
 	, _res(HttpResponse(413))
 {}
 
-ContentTooLargeException::~ContentTooLargeException(){}
+ContentTooLargeException::~ContentTooLargeException() throw(){}
 
 const char *ContentTooLargeException::what() const throw(){
 	return "413: Content Too Large\n";
@@ -131,7 +135,7 @@ URITooLongException::URITooLongException()
 	, _res(HttpResponse(414))
 {}
 
-URITooLongException::~URITooLongException(){}
+URITooLongException::~URITooLongException() throw() {}
 
 const char *URITooLongException::what() const throw(){
 	return "414: URI Too Long\n";
@@ -150,7 +154,7 @@ ExpectationFailedException::ExpectationFailedException()
 	, _res(HttpResponse(417))
 {}
 
-ExpectationFailedException::~ExpectationFailedException(){}
+ExpectationFailedException::~ExpectationFailedException()throw() {}
 
 const char *ExpectationFailedException::what() const throw(){
 	return "417: Expectation Failed\n";
@@ -169,7 +173,7 @@ InternalServerErrorException::InternalServerErrorException()
 	, _res(HttpResponse(500))
 {}
 
-InternalServerErrorException::~InternalServerErrorException(){}
+InternalServerErrorException::~InternalServerErrorException() throw() {}
 
 const char *InternalServerErrorException::what() const throw(){
 	return "500: Internal Server Error\n";
@@ -188,7 +192,7 @@ NotImplementedException::NotImplementedException()
 	, _res(HttpResponse(501))
 {}
 
-NotImplementedException::~NotImplementedException(){}
+NotImplementedException::~NotImplementedException() throw(){}
 
 const char *NotImplementedException::what() const throw(){
 	return "501: Not Implemented\n";
@@ -207,7 +211,7 @@ BadGatewayException::BadGatewayException()
 	, _res(HttpResponse(502))
 {}
 
-BadGatewayException::~BadGatewayException(){}
+BadGatewayException::~BadGatewayException() throw(){}
 
 const char *BadGatewayException::what() const throw(){
 	return "502: Bad Gateway\n";
@@ -226,7 +230,7 @@ GatewayTimeoutException::GatewayTimeoutException()
 	, _res(HttpResponse(504))
 {}
 
-GatewayTimeoutException::~GatewayTimeoutException(){}
+GatewayTimeoutException::~GatewayTimeoutException() throw(){}
 
 const char *GatewayTimeoutException::what() const throw(){
 	return "504: Gateway Timeout\n";
@@ -245,7 +249,7 @@ HttpVersionNotSupportedException::HttpVersionNotSupportedException()
 	, _res(HttpResponse(505))
 {}
 
-HttpVersionNotSupportedException::~HttpVersionNotSupportedException(){}
+HttpVersionNotSupportedException::~HttpVersionNotSupportedException() throw(){}
 
 const char *HttpVersionNotSupportedException::what() const throw(){
 	return "505: HTTP Version Not Supported\n";

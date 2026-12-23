@@ -25,9 +25,12 @@ SRCS = src/main.cpp \
 	   src/http/HttpParser.cpp \
 	   src/cgi/CgiHandler.cpp \
 	   src/utils/Utils.cpp \
+	   src/config/LocationConfig.cpp \
 	   src/config/ServerConfig.cpp \
 	   src/config/ConfigParser.cpp \
-	   src/config/Router.cpp
+	   src/config/Router.cpp \
+	   src/http/MimeTable.cpp \
+	   src/http/HttpExceptions.cpp
 
 PARSER_SRCS = src/http/HttpMessage.cpp \
 			  src/http/HttpParser.cpp \

@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/22 18:36:04 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 21:23:30 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -33,7 +33,6 @@
 # include "HttpResponse.hpp"
 # include "HttpRequestTarget.hpp"
 # include "ServerConfig.hpp"
-# include "LocationConfig.hpp"
 # include "Router.hpp"
 
 enum RequestTargetType {Origin_form, Absolute_form, Invalid_form};
@@ -58,6 +57,9 @@ class HttpParser{
 		std::bitset<4> _parsing_status;
 		std::bitset<4> _encoding_status;
 
+		const int& _client_server_port;
+		const std::vector<ServerConfig>& _configs;
+
 		void setBodyParsingProtocol(BodyParsingProtocol protocol);
 		void setParsingStatus(ParseState state);
 		void setEncodingStatus(EncodingState state);
@@ -70,7 +72,9 @@ class HttpParser{
 		bool isValidReasonPhrase(const std::string& reason_phrase) const;
 		
 		bool isValidOriginForm(const HttpRequestTarget& target);
-		//bool isValidPath(const std::string& path);
+		void decodeHex(std::string& hex_str);
+		void decodePath(std::string& path);
+		bool isValidPath(const std::string& path);
 		bool isValidPort(const std::string& port);
 		bool checkHostUserinfo(const std::string& host);
 		bool checkHostIpv6(const std::string& host);
@@ -112,7 +116,7 @@ class HttpParser{
 		bool validateExpectField(std::list<std::string>& value);
 
 		bool validateHeader(header_t& header);
-		bool parseHeader(std::string& rawData, HttpMessage& msg);
+		bool parseHeader(std::string& rawData, HttpRequest& req);
 
 		bool parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header);
 		bool extractHex(std::string& hex_str);
@@ -124,8 +128,8 @@ class HttpParser{
 		bool parseBody(std::string& rawData, HttpMessage& msg);
 
 	public:
-		HttpParser();
-		HttpParser(size_t start_line_sl, size_t header_sl, size_t body_sl, size_t chunk_sl);
+		HttpParser(const std::vector<ServerConfig>& configs, const int& client_server_port);
+		HttpParser(const HttpParser& other);
 		~HttpParser();
 		
 		bool parseHttpMessage(std::string& rawData, HttpMessage& msg);

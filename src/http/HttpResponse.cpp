@@ -6,11 +6,12 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 13:54:59 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/21 18:11:27 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 20:57:52 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpResponse.hpp"
+#include "HttpRequest.hpp"
 
 bool HttpResponse::setDate(){
 	time_t ts;
@@ -130,7 +131,7 @@ bool HttpResponse::setContentLength(){
 	return true;
 }
 
-bool HttpResponse::setAllow(){
+void HttpResponse::setAllow(){
 	std::list<std::string> value;
 
 	value.push_back("POST");
@@ -270,7 +271,9 @@ bool HttpResponse::setErrorResponse(unsigned int status_code){
 	setStatusCode(oss.str());
 	setReasonPhrase(reason_phrase);
 	setStartLine();
-	status_code == 408 ? setConnection("close") : setConnection("keep-alive") ;
+	(status_code == 408 || status_code == 413)
+		? setConnection("close")
+		: setConnection("keep-alive");
 	_body_fd = ::open(filepath.c_str(), O_RDONLY);
 	if (_body_fd < 0)
 		return false;

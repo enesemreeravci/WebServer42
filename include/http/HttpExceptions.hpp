@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 21:39:55 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/22 15:37:32 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 20:52:35 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -23,7 +23,7 @@ class BadRequestException: public std::exception{
 		HttpResponse	_res;
 	public:
 		BadRequestException();
-		~BadRequestException();
+		~BadRequestException() throw();
 
 		const char *what() const throw();
 		
@@ -37,7 +37,7 @@ class ForbiddenException: public std::exception{
 		HttpResponse	_res;
 	public:
 		ForbiddenException();
-		~ForbiddenException();
+		~ForbiddenException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -50,20 +50,20 @@ class NotFoundException: public std::exception{
 		HttpResponse	_res;
 	public:
 		NotFoundException();
-		~NotFoundException();
+		~NotFoundException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
 		const HttpResponse& getResponse() const;
 };
 
-class MethodNotAllowed: public std::exception{
+class MethodNotAllowedException: public std::exception{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
 	public:
-		MethodNotAllowed();
-		~MethodNotAllowed();
+		MethodNotAllowedException();
+		~MethodNotAllowedException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -76,7 +76,7 @@ class RequestTimeoutException: public std::exception{
 		HttpResponse	_res;
 	public:
 		RequestTimeoutException();
-		~RequestTimeoutException();
+		~RequestTimeoutException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -89,7 +89,7 @@ class ContentTooLargeException: public std::exception{
 		HttpResponse	_res;
 	public:
 		ContentTooLargeException();
-		~ContentTooLargeException();
+		~ContentTooLargeException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -102,7 +102,7 @@ class URITooLongException: public std::exception{
 		HttpResponse	_res;
 	public:
 		URITooLongException();
-		~URITooLongException();
+		~URITooLongException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -115,7 +115,7 @@ class ExpectationFailedException: public std::exception{
 		HttpResponse	_res;
 	public:
 		ExpectationFailedException();
-		~ExpectationFailedException();
+		~ExpectationFailedException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -128,7 +128,7 @@ class InternalServerErrorException: public std::exception{
 		HttpResponse	_res;
 	public:
 		InternalServerErrorException();
-		~InternalServerErrorException();
+		~InternalServerErrorException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -141,7 +141,7 @@ class NotImplementedException: public std::exception{
 		HttpResponse	_res;
 	public:
 		NotImplementedException();
-		~NotImplementedException();
+		~NotImplementedException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -154,7 +154,7 @@ class BadGatewayException: public std::exception{
 		HttpResponse	_res;
 	public:
 		BadGatewayException();
-		~BadGatewayException();
+		~BadGatewayException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -167,7 +167,7 @@ class GatewayTimeoutException: public std::exception{
 		HttpResponse	_res;
 	public:
 		GatewayTimeoutException();
-		~GatewayTimeoutException();
+		~GatewayTimeoutException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;
@@ -180,7 +180,7 @@ class HttpVersionNotSupportedException: public std::exception{
 		HttpResponse	_res;
 	public:
 		HttpVersionNotSupportedException();
-		~HttpVersionNotSupportedException();
+		~HttpVersionNotSupportedException() throw();
 
 		const char *what() const throw();
 		const std::string& getValue() const;

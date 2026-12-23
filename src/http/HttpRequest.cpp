@@ -11,6 +11,7 @@ HttpRequest::~HttpRequest(){}
 const std::string& HttpRequest::getMethod() const { return _method; }
 const HttpRequestTarget& HttpRequest::getTarget() const { return _target; }
 const std::string& HttpRequest::getVersion() const { return _version; }
+const RouteResult& HttpRequest::getRoute() const { return _route; }
 
 void HttpRequest::setMethod(const std::string& method)
 {
@@ -36,6 +37,10 @@ void HttpRequest::setTarget(std::map<std::string, std::string>& parsed_target){
 void HttpRequest::setVersion(const std::string& version)
 {
     _version = version;
+}
+
+void HttpRequest::setRoute(const RouteResult& route){
+    _route = route;
 }
 
 void HttpRequest::setStartLine(){

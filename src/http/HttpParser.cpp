@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/22 18:33:21 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 21:23:31 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -77,10 +77,72 @@ bool HttpParser::isValidMethod(const std::string& method) const{
 }
 
 bool HttpParser::isValidOriginForm(const HttpRequestTarget& target){
-	return(true);
+	return(isValidPath(target.getPath()));
 }
 
-/*bool HttpParser::isValidPath(const std::string& path){
+void HttpParser::decodeHex(std::string& hex_str){
+    size_t res = 0;
+	const size_t max_size_t = std::numeric_limits<size_t>::max();
+    std::string allowed_chars = "-._~!$&'()*+,;=?:@";
+
+	for (size_t i = 0; i < hex_str.size(); ++i){
+		char c = hex_str[i];
+		size_t digit;
+
+		if (c >= '0' && c <= '9')
+			digit = static_cast<size_t>(c - '0');
+		else if (c >= 'a' && c <= 'f')
+			digit = static_cast<size_t>(c - 'a' + 10);
+		else if (c >= 'A' && c <= 'F')
+			digit = static_cast<size_t>(c - 'A' + 10);
+		else
+			throw(parserException("23"));
+		
+		if (res >= (max_size_t - digit) / 16)
+			throw(parserException("24"));
+		
+		res = res * 16 + digit;
+	}
+
+    unsigned char c = static_cast<unsigned char>(res);
+    if (std::isalnum(c) == 0  && allowed_chars.find(c) == std::string::npos)
+        throw (std::exception());
+    hex_str = c;
+}
+
+void HttpParser::decodePath(std::string& path){
+    if (path.empty())
+        return ;
+    
+    std::string allowed_chars = "-._~!$&'()*+,;=/?:@";
+    bool    in_hex = false;
+    size_t  hex_digits;
+    for (std::string::iterator it = path.begin(); it != path.end(); ++it){
+        char c = *it;
+
+        if (hex_digits == 2){
+            std::string hex_str(it - 2, it);
+            decodeHex(hex_str);
+            path.replace(it - 2, it, hex_str);
+            hex_digits = 0;
+            in_hex = false;
+        }
+        if (in_hex == true){
+            if (std::isdigit(c) == 0 && !(c >= 'a' && c <= 'f') && !(c >= 'A' && c <= 'F'))
+				throw(parserException("92"));
+			hex_digits += 1;
+			continue;
+        }
+        if (c == '%'){
+            in_hex = true;
+            continue;
+        }
+        if (std::isalnum(c) == 0  && allowed_chars.find(c) == std::string::npos)
+			throw(parserException("91"));
+    }
+}
+
+bool HttpParser::isValidPath(const std::string& path){
 	if (path.empty() || path == "" || path.find('?') != std::string::npos)
 		return false;
 	if (path == "/")
@@ -106,7 +168,7 @@ bool HttpParser::isValidOriginForm(const HttpRequestTarget& target){
 		cur_dir = next_dir;
 	}
 	return true;
-}*/
+}
 
 bool HttpParser::isValidPort(const std::string& port){
 	if (port.empty() || port == "")
@@ -340,6 +402,7 @@ bool HttpParser::extractOriginForm(const std::string& target, HttpRequest& req){
 		path = target.substr(0, path_end);
 		query = target.substr(path_end + 1, target.length() - path_end - 1);
 	}
+	decodePath(path);
 	target_map["path"] = path;
 	target_map["query"] = query;
 	req.setTarget(target_map);
@@ -399,6 +462,7 @@ bool HttpParser::extractAbsoluteForm(const std::string& target, HttpRequest& req
 			target_map["path"] = target.substr(path_start, query_start - path_start);
 		target_map["query"] = target.substr(query_start + 1);
 	}
+	decodePath(target_map["path"]);
 	req.setTarget(target_map);
 	if (isValidAbsoluteForm(req.getTarget()) == false)
 		throw(parserException("70"));
@@ -693,7 +757,7 @@ bool HttpParser::validateHeader(header_t& header){
 //Need to add header field length limits, to cover vulnerability from insanely long header attacks
 //We only check in the header in case we don't find the cr lf. Recv already has
 // a layer of protection by reading the data received in chunks
-bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
+bool HttpParser::parseHeader(std::string& rawData, HttpRequest& req){
 	if (checkParsingStatus(Header) == true)
 		return true;
 	if (checkParsingStatus(Start_line) == false || _str_pos >= rawData.size())
@@ -721,12 +785,15 @@ bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
 		if (!extractFieldName(rawData, field_name) ||
 			!extractFieldValue(rawData, field_value))
 			throw(parserException("36"));
-		msg.addHeader(field_name, field_value);
+		req.addHeader(field_name, field_value);
 	}
 	rawData.erase(0, header_end + 4);
 	_str_pos = 0;
-	if (validateHeader(msg.getHeader()) == true)
+	if (validateHeader(req.getHeader()) == true){
+		Router router;
+		router.resolve(_configs, _client_server_port, req);
 		setParsingStatus(Header);
+	}
 	return checkParsingStatus(Header);
 }
 
@@ -919,7 +986,7 @@ bool HttpParser::parseBody(std::string& rawData, HttpMessage& msg)
 	return true;
 }
 
-HttpParser::HttpParser()
+HttpParser::HttpParser(const std::vector<ServerConfig>& configs, const int& client_server_port)
 	: _start_line_size_limit(8162)
 	, _header_size_limit(8162)
 	, _body_size_limit(1048576)
@@ -928,26 +995,26 @@ HttpParser::HttpParser()
 	, _str_pos(0)
 	, _chunk_size(0)
 	, _chunk_bytes_read(0)
+	, _client_server_port(client_server_port)
+	, _configs(configs)
 {
 	_body_parsing_protocol.reset();
 	_parsing_status.reset();
 	_encoding_status.reset();
 }
 
-HttpParser::HttpParser(size_t start_line_sl, size_t header_sl, size_t body_sl, size_t chunk_sl)
-	: _start_line_size_limit(start_line_sl)
-	, _header_size_limit(header_sl)
-	, _body_size_limit(body_sl)
-	, _chunk_size_limit(chunk_sl)
-	, _bytes_read(0)
-	, _str_pos(0)
-	, _chunk_size(0)
-	, _chunk_bytes_read(0)
-{
-	_body_parsing_protocol.reset();
-	_parsing_status.reset();
-	_encoding_status.reset();
-}
+HttpParser::HttpParser(const HttpParser& other)
+	: _start_line_size_limit(other._start_line_size_limit)
+	, _header_size_limit(other._header_size_limit)
+	, _body_size_limit(other._body_size_limit)
+	, _chunk_size_limit(other._chunk_size_limit)
+	, _bytes_read(other._bytes_read)
+	, _str_pos(other._str_pos)
+	, _chunk_size(other._chunk_size)
+	, _chunk_bytes_read(other._chunk_bytes_read)
+	, _client_server_port(other._client_server_port)
+	, _configs(other._configs)
+{}
 
 HttpParser::~HttpParser(){}
 
@@ -955,7 +1022,7 @@ bool HttpParser::parseHttpMessage(std::string& rawData, HttpMessage& msg){
 	if (checkParsingStatus(Complete) == true)
 		return true;
 	parseStartLine(rawData, msg);
-	parseHeader(rawData, msg);
+	parseHeader(rawData, dynamic_cast<HttpRequest&>(msg));
 	parseBody(rawData, msg);
 	return checkParsingStatus(Complete);
 }

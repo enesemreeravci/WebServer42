@@ -1,10 +1,12 @@
 #ifndef SERVER_CONFIG_HPP
-#define SERVER_CONFIG_HPP
+# define SERVER_CONFIG_HPP
 
-#include <string>
-#include <vector>
-#include <map>
+# include <string>
+# include <vector>
+# include <map>
+# include "LocationConfig.hpp"
 
+// errorPages should be called from the server config in the responses, by the map[]
 struct ServerConfig
 {
     std::string host;

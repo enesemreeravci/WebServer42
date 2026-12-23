@@ -1,3 +1,16 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   ConfigParser.cpp                                   :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/22 16:50:57 by akonstan          #+#    #+#             */
+/*   Updated: 2026/12/22 16:51:25 by akonstan         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+//Add a function that makes the uploads directory if it does not exist
 #include "../../include/config/ConfigParser.hpp"
 
 ConfigParser::ConfigParser() {}

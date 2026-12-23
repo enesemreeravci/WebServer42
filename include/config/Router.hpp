@@ -5,8 +5,9 @@
 # include <string>
 # include "ServerConfig.hpp"
 # include "LocationConfig.hpp"
-# include "HttpRequest.hpp"
 # include "HttpRequestTarget.hpp"
+
+class HttpRequest;
 
 struct RouteResult
 {
@@ -24,7 +25,7 @@ struct RouteResult
 class Router
 {
     private:
-        std::string extractPath(const std::string& target) const;
+        //std::string extractPath(const std::string& target) const;
         std::string stripPort(const std::string& hostHeader) const;
         bool        isMethodAllowed(const LocationConfig& loc, const std::string& method) const;
         bool        hasCgiExtension(const std::string& path, const std::string& ext) const;
@@ -32,12 +33,13 @@ class Router
         const       ServerConfig& matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const;
         const       LocationConfig* matchLocation(const ServerConfig& server, const std::string& cleanPath) const;
         void        setFallbackLocation(RouteResult& result, const HttpRequest& request) const;
+        void        decodePath(std::string& path);
     public:
 
         Router();
         ~Router();
 
-        RouteResult resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const;
+        bool resolve(const std::vector<ServerConfig>& configs, int port, HttpRequest& request);
 
 };
 

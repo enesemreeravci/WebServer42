@@ -1,4 +1,5 @@
-#include "../../include/config/Router.hpp"
+#include "Router.hpp"
+#include "HttpExceptions.hpp"
 
 
 Router::Router() {}
@@ -132,7 +133,7 @@ void Router::setFallbackLocation(RouteResult& result, const HttpRequest& request
     const ServerConfig& server = *result.server;
 
     if (cleanPath.empty())
-        cleanPath = extractPath(reqTarget.getTarget());
+        cleanPath = reqTarget.getPath();
     const LocationConfig* matchedLoc = matchLocation(server, cleanPath);
     if (matchedLoc != NULL)
         result.fallbackLocation = *matchedLoc;
@@ -142,11 +143,17 @@ void Router::setFallbackLocation(RouteResult& result, const HttpRequest& request
         result.fallbackLocation.index = server.index;
 }
 
-RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const
+
+
+//path before resolve needs normalization and percent decoding
+//What is fallback
+//Map error pages to responses from server config
+//Check 
+bool Router::resolve(const std::vector<ServerConfig>& configs, int port, HttpRequest& request)
 {
     RouteResult result;
-
     // map these status codes (301, 302, 405, 413) to HttpResponse's status type.
+
     const header_t& headers = request.getHeader();
     std::string hostHeader = "";
 
@@ -163,11 +170,10 @@ RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, 
     
     if(loc->redirectCode != 0){
         result.statusCode = loc->redirectCode;
-        return result;
+        return true;
     }
     if(!isMethodAllowed(*loc, request.getMethod())){
-        result.statusCode = 405;
-        return result;
+        throw(MethodNotAllowedException());
     }
 
     std::string targetPath = request.getTarget().getPath();
@@ -176,5 +182,6 @@ RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, 
 
     result.resolvedPath = buildFilePath(*loc, targetPath);
     result.isCgi = hasCgiExtension(targetPath, loc->cgiExt);
-    return result;
+    request.setRoute(result);
+    return true;
 }
