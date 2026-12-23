@@ -7,14 +7,14 @@ Router::~Router() {}
 
 // /cgi/bin/test.py?user=enes
 // so we just need to extract the path till '?'
-std::string Router::extractPath(const std::string& target) const
+/*std::string Router::extractPath(const std::string& target) const
 {
     size_t questionMarkPos = target.find('?');
 
     if(questionMarkPos != std::string::npos)
         return target.substr(0, questionMarkPos);
     return target;
-}
+}*/
 
 // Host: localhost:8080
 // remove the :8080 and return the localhost which is servername
@@ -126,9 +126,11 @@ const LocationConfig* Router::matchLocation(const ServerConfig& server, const st
     return bestMatch;   
 }
 
-void Router::setFallbackLocation(RouteResult& result, const HttpRequest& request){
+void Router::setFallbackLocation(RouteResult& result, const HttpRequest& request) const{
     const HttpRequestTarget& reqTarget = request.getTarget();
     std::string cleanPath = reqTarget.getPath();
+    const ServerConfig& server = *result.server;
+
     if (cleanPath.empty())
         cleanPath = extractPath(reqTarget.getTarget());
     const LocationConfig* matchedLoc = matchLocation(server, cleanPath);
@@ -148,48 +150,27 @@ RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, 
     const header_t& headers = request.getHeader();
     std::string hostHeader = "";
 
-    header_t::const_iterator it = headers.find("Host");
+    header_t::const_iterator it = headers.find("host");
 
-    if(it == headers.end()) 
-        it = headers.find("host");
     if(it != headers.end() && !it->second.empty())
         hostHeader = it->second.front();
 
     const ServerConfig& server = matchServer(configs, port, hostHeader);
     result.server = &server;
-
-    const HttpRequestTarget& reqTarget = request.getTarget();
-    std::string cleanPath = reqTarget.getPath();
-    if (cleanPath.empty())
-        cleanPath = extractPath(reqTarget.getTarget());
-    const LocationConfig* matchedLoc = matchLocation(server, cleanPath);
-    if (matchedLoc != NULL)
-        result.fallbackLocation = *matchedLoc;
-    if (result.fallbackLocation.root.empty())
-        result.fallbackLocation.root = server.root;
-    if (result.fallbackLocation.index.empty())
-        result.fallbackLocation.index = server.index;
-
+    setFallbackLocation(result, request);
     const LocationConfig* loc = &result.fallbackLocation;
     result.location = loc;
     
-    if(loc->redirectCode != 0)
-    {
+    if(loc->redirectCode != 0){
         result.statusCode = loc->redirectCode;
         return result;
     }
-    if(!isMethodAllowed(*loc, request.getMethod()))
-    {
+    if(!isMethodAllowed(*loc, request.getMethod())){
         result.statusCode = 405;
         return result;
     }
-    if(request.getBodyStr().size() > server.clientMaxBodySize)
-    {
-        result.statusCode = 413; 
-        return result;
-    }
 
-    std::string targetPath = cleanPath;
+    std::string targetPath = request.getTarget().getPath();
     if (!targetPath.empty() && targetPath[targetPath.size() - 1] == '/' && !loc->index.empty())
         targetPath += loc->index;
 

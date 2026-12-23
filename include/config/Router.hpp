@@ -26,12 +26,12 @@ class Router
     private:
         std::string extractPath(const std::string& target) const;
         std::string stripPort(const std::string& hostHeader) const;
-        bool isMethodAllowed(const LocationConfig& loc, const std::string& method) const;
-        bool hasCgiExtension(const std::string& path, const std::string& ext) const;
+        bool        isMethodAllowed(const LocationConfig& loc, const std::string& method) const;
+        bool        hasCgiExtension(const std::string& path, const std::string& ext) const;
         std::string buildFilePath(const LocationConfig& loc, const std::string& cleanPath) const;
-        const ServerConfig& matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const;
-        const LocationConfig* matchLocation(const ServerConfig& server, const std::string& cleanPath) const;
-        void    setFallbackLocation(RouteResult& result, const HttpRequest& request);
+        const       ServerConfig& matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const;
+        const       LocationConfig* matchLocation(const ServerConfig& server, const std::string& cleanPath) const;
+        void        setFallbackLocation(RouteResult& result, const HttpRequest& request) const;
     public:
 
         Router();
