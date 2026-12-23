@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:47 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 21:23:31 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 21:35:10 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -30,6 +30,10 @@ void HttpParser::setParsingStatus(ParseState state){
 
 void HttpParser::setEncodingStatus(EncodingState state){
 	_encoding_status.set(static_cast<size_t>(state));
+}
+
+void HttpParser::setClientServerPort(int client_server_port){
+	_client_server_port = client_server_port;
 }
 
 bool HttpParser::checkBodyParsingProtocol(BodyParsingProtocol protocol) const{
@@ -116,7 +120,7 @@ void HttpParser::decodePath(std::string& path){
     
     std::string allowed_chars = "-._~!$&'()*+,;=/?:@";
     bool    in_hex = false;
-    size_t  hex_digits;
+    size_t  hex_digits = 0;
     for (std::string::iterator it = path.begin(); it != path.end(); ++it){
         char c = *it;
 
@@ -986,7 +990,7 @@ bool HttpParser::parseBody(std::string& rawData, HttpMessage& msg)
 	return true;
 }
 
-HttpParser::HttpParser(const std::vector<ServerConfig>& configs, const int& client_server_port)
+HttpParser::HttpParser(const std::vector<ServerConfig>& configs)
 	: _start_line_size_limit(8162)
 	, _header_size_limit(8162)
 	, _body_size_limit(1048576)
@@ -995,7 +999,7 @@ HttpParser::HttpParser(const std::vector<ServerConfig>& configs, const int& clie
 	, _str_pos(0)
 	, _chunk_size(0)
 	, _chunk_bytes_read(0)
-	, _client_server_port(client_server_port)
+	, _client_server_port(-1)
 	, _configs(configs)
 {
 	_body_parsing_protocol.reset();
@@ -1025,4 +1029,15 @@ bool HttpParser::parseHttpMessage(std::string& rawData, HttpMessage& msg){
 	parseHeader(rawData, dynamic_cast<HttpRequest&>(msg));
 	parseBody(rawData, msg);
 	return checkParsingStatus(Complete);
+}
+
+bool HttpParser::reset(){
+	_bytes_read = 0;
+	_str_pos = 0;
+	_chunk_size = 0;
+	_chunk_bytes_read = 0;
+	_body_parsing_protocol.reset();
+	_parsing_status.reset();
+	_encoding_status.reset();
+	return true;
 }

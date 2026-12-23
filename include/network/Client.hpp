@@ -20,7 +20,6 @@ class Client
         std::string _outputBuffer; // stores  response bytes waiting to be sent
         size_t _bytesSent; // tracks how much of the response has been transmitted
         bool _responseQueued;
-        const std::vector<ServerConfig>& _configs;
 
         HttpParser  _parser;
         HttpRequest _request;       

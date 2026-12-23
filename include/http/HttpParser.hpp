@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 21:23:30 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/23 21:32:13 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -57,7 +57,7 @@ class HttpParser{
 		std::bitset<4> _parsing_status;
 		std::bitset<4> _encoding_status;
 
-		const int& _client_server_port;
+		int _client_server_port;
 		const std::vector<ServerConfig>& _configs;
 
 		void setBodyParsingProtocol(BodyParsingProtocol protocol);
@@ -128,11 +128,13 @@ class HttpParser{
 		bool parseBody(std::string& rawData, HttpMessage& msg);
 
 	public:
-		HttpParser(const std::vector<ServerConfig>& configs, const int& client_server_port);
+		HttpParser(const std::vector<ServerConfig>& configs);
 		HttpParser(const HttpParser& other);
 		~HttpParser();
 		
+		void setClientServerPort(int client_server_port);
 		bool parseHttpMessage(std::string& rawData, HttpMessage& msg);
+		bool reset();
 
 		class parserException: public std::exception{
 			private:

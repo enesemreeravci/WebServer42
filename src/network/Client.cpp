@@ -6,8 +6,7 @@ Client::Client(int fd, const std::vector<ServerConfig>& configs)
     , _serverPort(0)
     , _bytesSent(0)
     , _responseQueued(false)
-    , _configs(configs)
-    , _parser(HttpParser(configs, 0))
+    , _parser(HttpParser(configs))
     , _request(static_cast<unsigned int>(fd))
 {}
 
@@ -82,7 +81,7 @@ void Client::reset()
     _outputBuffer.clear();
     _bytesSent = 0;
     _responseQueued = false;
-    _parser = HttpParser(_configs, _serverPort);
+    _parser.reset();
     _request = HttpRequest(static_cast<unsigned int>(_fd));
 }
 
@@ -92,6 +91,6 @@ void Client::setServerPort(int port)
 }
 
 void Client::setParser(){
-    _parser = HttpParser(_configs, _serverPort);
+    _parser.setClientServerPort(_serverPort);
 }
 int Client::getServerPort() const { return _serverPort; }
