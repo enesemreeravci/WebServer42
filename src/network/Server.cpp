@@ -24,8 +24,6 @@ Server::~Server()
     _fds.clear();
     _listenFds.clear();
     _listenFdToPort.clear();
-
-    
 }
 
 
@@ -368,8 +366,6 @@ bool Server::writeClient(size_t index)
         perror("send");
         return false;
     }
-    
-
 }
 
 // add a cgi fd to both type and _fds
