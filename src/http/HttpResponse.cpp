@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 13:54:59 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 20:57:52 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/24 03:24:37 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -232,6 +232,7 @@ bool HttpResponse::setErrorResponse(unsigned int status_code){
 			case 417:
 				reason_phrase = "Expectation Failed";
 				filepath = "errors/417.html";
+				break;
 			default:
 				response_status = 400;
 				break;

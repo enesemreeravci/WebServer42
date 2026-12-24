@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/09 16:40:32 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 20:51:41 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/24 03:24:12 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -67,7 +67,7 @@ void HttpRequestTarget::setTarget(const std::string& target){
 void HttpRequestTarget::normalizePath(){
 	size_t prev_dir_start = 1;
 	size_t i = 1;
-	size_t depth = 0;
+	int depth = 0;
 	while (i < _path.size()){
 		if (depth < 0)
 			throw (std::exception());
