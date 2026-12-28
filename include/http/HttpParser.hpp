@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 16:03:53 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 21:32:13 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/28 13:30:30 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -59,6 +59,7 @@ class HttpParser{
 
 		int _client_server_port;
 		const std::vector<ServerConfig>& _configs;
+		ServerConfig const* _selected_config;
 
 		void setBodyParsingProtocol(BodyParsingProtocol protocol);
 		void setParsingStatus(ParseState state);

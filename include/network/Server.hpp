@@ -70,7 +70,7 @@ class Server
         std::string buildHttpResponse(int statusCode, const std::string& body,
                                       const std::string& contentType = "text/plain",
                                       const std::string& extraHeaders = "") const;
-        std::string handleStaticRequest(const HttpRequest& request, const RouteResult& route) const;
+        std::string handleStaticRequest(const HttpRequest& request, const int& port) const;
         void handleSignal(int sig);
     public:
         Server();

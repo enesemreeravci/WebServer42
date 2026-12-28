@@ -6,11 +6,12 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/09 16:40:32 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/24 03:24:12 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/28 10:55:43 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpRequestTarget.hpp"
+#include <iostream>
 
 HttpRequestTarget::HttpRequestTarget(){}
 
@@ -93,4 +94,5 @@ void HttpRequestTarget::normalizePath(){
 			depth += 1;
 		}
 	}
+	std::cout << "Normalized path: " << _path;
 }

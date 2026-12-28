@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 17:23:31 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 20:57:57 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/28 16:07:14 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,6 +16,7 @@
 # include <ctime>
 # include <list>
 # include <sys/stat.h>
+# include "ServerConfig.hpp"
 # include "HttpMessage.hpp"
 # include "utils/Utils.hpp"
 # include "HttpRequestTarget.hpp"
@@ -25,9 +26,9 @@ class HttpRequest;
 
 class HttpResponse: public HttpMessage{
 	private:
-		std::string _version;
-		std::string _status_code;
-		std::string _reason_phrase;
+		std::string			_version;
+		std::string 		_status_code;
+		std::string 		_reason_phrase;
 
 		bool setDate();//Obligatory on 404 error responses
 		bool setConnection(const std::string& type);//Recommended on 408 request timeout
@@ -36,10 +37,10 @@ class HttpResponse: public HttpMessage{
 		void setAllow();//Mandatory on 405 method not allowed
 		bool setLocation(const std::string& filepath);//Readirects on req targets that are directories
 
-		HttpResponse();
+		HttpResponse(const ServerConfig& config);
 	public:
-		HttpResponse(unsigned int status_code);
-		HttpResponse(const HttpRequest& req, unsigned int status_code);
+		HttpResponse(const ServerConfig& config, unsigned int status_code);
+		HttpResponse(const ServerConfig& config, const HttpRequest& req, unsigned int status_code);
 		~HttpResponse();
 
 		const std::string& getVersion() const;
@@ -54,8 +55,8 @@ class HttpResponse: public HttpMessage{
 		bool setDefaultResponse(const HttpRequest& req, unsigned int status_code);
 		void openBodyFd(const std::string& filename);
 
-		std::string generateFormatedResponse();
-		static std::string generateFormatedResponse(const std::string& cgi_output);
+		std::string generateFormatedResponse() const;
+		std::string generateFormatedResponse(const std::string& cgi_output);
 		virtual void setStartLine();
 };
 

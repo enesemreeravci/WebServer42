@@ -6,6 +6,34 @@ Router::Router() {}
 
 Router::~Router() {}
 
+RouteResult::RouteResult(const RouteResult& other)
+    : server(other.server)
+    , location(NULL)
+    , fallbackLocation(other.fallbackLocation)
+    , statusCode(other.statusCode)
+    , isCgi(other.isCgi)
+    , resolvedPath(other.resolvedPath)
+{
+    location = (other.location == &other.fallbackLocation)
+        ? &fallbackLocation
+        : other.location;
+}
+
+RouteResult& RouteResult::operator=(const RouteResult& other)
+{
+    if (this != &other)
+    {
+        const bool usesFallback = other.location == &other.fallbackLocation;
+        server = other.server;
+        fallbackLocation = other.fallbackLocation;
+        statusCode = other.statusCode;
+        isCgi = other.isCgi;
+        resolvedPath = other.resolvedPath;
+        location = usesFallback ? &fallbackLocation : other.location;
+    }
+    return *this;
+}
+
 // /cgi/bin/test.py?user=enes
 // so we just need to extract the path till '?'
 /*std::string Router::extractPath(const std::string& target) const
@@ -143,10 +171,8 @@ void Router::setFallbackLocation(RouteResult& result, const HttpRequest& request
         result.fallbackLocation.index = server.index;
 }
 
-
-
-//path before resolve needs normalization and percent decoding
-//What is fallback
+//path before resolve needs normalization and percent decoding (done)
+//What is fallback (read)
 //Map error pages to responses from server config
 //Check 
 bool Router::resolve(const std::vector<ServerConfig>& configs, int port, HttpRequest& request)
@@ -170,10 +196,11 @@ bool Router::resolve(const std::vector<ServerConfig>& configs, int port, HttpReq
     
     if(loc->redirectCode != 0){
         result.statusCode = loc->redirectCode;
+        request.setRoute(result);
         return true;
     }
     if(!isMethodAllowed(*loc, request.getMethod())){
-        throw(MethodNotAllowedException());
+        throw(MethodNotAllowedException(server));
     }
 
     std::string targetPath = request.getTarget().getPath();

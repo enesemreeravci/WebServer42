@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/21 18:12:09 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/28 17:59:31 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -117,10 +117,21 @@ const header_t& HttpMessage::getTrailer() const{
 	return _trailer;
 }
 
+const ServerConfig& HttpMessage::getSelectedConfig() const{
+	return *_selected_config;
+}
+
 void HttpMessage::addHeader(const std::string& key, const std::list<std::string>& value)
 {
     std::list<std::string>& values = _header[key];
     values.insert(values.end(), value.begin(), value.end());
+}
+
+void HttpMessage::replaceHeader(const std::string& key, const std::list<std::string>& value){
+	header_t::iterator it = _header.find(key);
+	if (it == _header.end())
+		return ;
+	it->second = value;
 }
 
 void HttpMessage::appendBody(const std::string& raw){
@@ -180,8 +191,11 @@ std::string HttpMessage::getBodyStr() const{
 		}
 		else if (n == 0)
 			return out;
-		else{
+		else
 			throw (std::exception());
-		}
 	}
+}
+
+void HttpMessage::setSelectedConfig(const ServerConfig& config){
+	_selected_config = &config;
 }

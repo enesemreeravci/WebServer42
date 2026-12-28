@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 13:54:59 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/24 03:24:37 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/28 16:10:53 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -148,21 +148,25 @@ bool HttpResponse::setLocation(const std::string& filepath){
 	return true;
 }
 
-HttpResponse::HttpResponse()
+HttpResponse::HttpResponse(const ServerConfig& config)
 	: HttpMessage()
-{}
+{
+	setSelectedConfig(config);
+}
 
-HttpResponse::HttpResponse(unsigned int status_code)
+HttpResponse::HttpResponse(const ServerConfig& config, unsigned int status_code)
 	: HttpMessage(status_code)
 	, _version("HTTP/1.1")
 {
+	setSelectedConfig(config);
 	setErrorResponse(status_code);
 }
 
-HttpResponse::HttpResponse(const HttpRequest& req, unsigned int status_code)
+HttpResponse::HttpResponse(const ServerConfig& config, const HttpRequest& req, unsigned int status_code)
 	: HttpMessage(status_code)
 	, _version(req.getVersion())
 {
+	setSelectedConfig(config);
 	setDefaultResponse(req, status_code);
 }
 
@@ -200,38 +204,38 @@ bool HttpResponse::setErrorResponse(unsigned int status_code){
 
 	if (status_code >= 400 && status_code < 500){
 		reason_phrase = "Bad Request";
-		filepath = "errors/400.html";
+		filepath = getSelectedConfig().errorPages.at(400);
 		switch(status_code){
 			case 400:
 				break;
 			case 403:
 				reason_phrase = "Forbidden";
-				filepath = "errors/403.html";
+				filepath = getSelectedConfig().errorPages.at(403);
 				break;
 			case 404:
 				reason_phrase = "Not Found";
-				filepath = "errors/404.html";
+				filepath = getSelectedConfig().errorPages.at(404);
 				break;
 			case 405:
 				reason_phrase = "Method Not Allowed";
-				filepath = "errors/405.html";
+				filepath = getSelectedConfig().errorPages.at(405);
 				setAllow();
 				break;
 			case 408:
 				reason_phrase = "Request Timeout";
-				filepath = "errors/408.html";
+				filepath = getSelectedConfig().errorPages.at(408);
 				break;
 			case 413:
 				reason_phrase = "Content Too Large";
-				filepath = "errors/413.html";
+				filepath = getSelectedConfig().errorPages.at(413);
 				break;
 			case 414:
 				reason_phrase = "URI Too Long";
-				filepath = "errors/414.html";
+				filepath = getSelectedConfig().errorPages.at(414);
 				break;
 			case 417:
 				reason_phrase = "Expectation Failed";
-				filepath = "errors/417.html";
+				filepath = getSelectedConfig().errorPages.at(417);
 				break;
 			default:
 				response_status = 400;
@@ -240,25 +244,25 @@ bool HttpResponse::setErrorResponse(unsigned int status_code){
 	}
 	else if (status_code >= 500 && status_code < 600){
 		reason_phrase = "Internal Server Error";
-		filepath = "errors/500.html";
+		filepath = getSelectedConfig().errorPages.at(500);
 		switch(status_code){
 			case 500:
 				break;
 			case 501:
 				reason_phrase = "Not Implemented";
-				filepath = "errors/501.html";
+				filepath = getSelectedConfig().errorPages.at(501);
 				break;
 			case 502:
 				reason_phrase = "Bad Gateway";
-				filepath = "errors/502.html";
+				filepath = getSelectedConfig().errorPages.at(502);
 				break;
 			case 504:
 				reason_phrase = "Gateway Timeout";
-				filepath = "errors/504.html";
+				filepath = getSelectedConfig().errorPages.at(504);
 				break;
 			case 505:
 				reason_phrase = "HTTP Version Not Supported";
-				filepath = "errors/505.html";
+				filepath = getSelectedConfig().errorPages.at(505);
 				break;
 			default:
 				response_status = 500;
@@ -309,15 +313,17 @@ bool HttpResponse::setDefaultResponse(const HttpRequest& req, unsigned int statu
 				reason_phrase = "No Content";//On Successfull DELETE
 				break;
 		}
-		const std::string& filepath = req.getTarget().getPath();
-		_body_fd = ::open(filepath.c_str(), O_RDONLY);
-		if (_body_fd < 0)
-			return false;
-		_body = getBodyStr();
-		setContentType(filepath);
-		setContentLength();
-		close(_body_fd);
-		_body_fd = -1;
+		if (status_code != 204){
+			const std::string& filepath = req.getRoute().resolvedPath;
+			_body_fd = ::open(filepath.c_str(), O_RDONLY);
+			if (_body_fd < 0)
+				return false;
+			_body = getBodyStr();
+			setContentType(filepath);
+			setContentLength();
+			close(_body_fd);
+			_body_fd = -1;
+		}
 	}
 	else if (status_code >= 300 && status_code < 400){
 		switch (status_code){
@@ -356,7 +362,7 @@ void HttpResponse::openBodyFd(const std::string& filename){
 		return ;
 }
 
-std::string HttpResponse::generateFormatedResponse(){
+std::string HttpResponse::generateFormatedResponse() const{
 	std::stringstream res_str;
 
 	res_str << getStartLine() << "\r\n" << getFormatedHeaderStr() << "\r\n" << getBodyStr();
@@ -376,7 +382,7 @@ std::string HttpResponse::generateFormatedResponse(const std::string& cgi_output
 
     // RFC 3875: If there is no header-body separator, the CGI output is invalid
     if (sepPos == std::string::npos){
-		HttpResponse res = HttpResponse(502);
+		HttpResponse res = HttpResponse(getSelectedConfig(), 502);
 		return res.generateFormatedResponse();
     }
 

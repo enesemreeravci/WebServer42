@@ -6,15 +6,15 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 15:21:52 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/23 21:17:20 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/28 11:41:36 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpExceptions.hpp"
 
-BadRequestException::BadRequestException()
+BadRequestException::BadRequestException(const ServerConfig& config)
 	: _value("400")
-	, _res(HttpResponse(400))
+	, _res(HttpResponse(config, 400))
 {}
 
 BadRequestException::~BadRequestException() throw()
@@ -32,9 +32,9 @@ const HttpResponse& BadRequestException::getResponse() const{
 	return _res;
 }
 
-ForbiddenException::ForbiddenException()
+ForbiddenException::ForbiddenException(const ServerConfig& config)
 	: _value("403")
-	, _res(HttpResponse(403))
+	, _res(HttpResponse(config, 403))
 {}
 
 ForbiddenException::~ForbiddenException() throw()
@@ -52,9 +52,9 @@ const HttpResponse& ForbiddenException::getResponse() const{
 	return _res;
 }
 
-NotFoundException::NotFoundException()
+NotFoundException::NotFoundException(const ServerConfig& config)
 	: _value("404")
-	, _res(HttpResponse(404))
+	, _res(HttpResponse(config, 404))
 {}
 
 NotFoundException::~NotFoundException() throw()
@@ -72,9 +72,9 @@ const HttpResponse& NotFoundException::getResponse() const{
 	return _res;
 }
 
-MethodNotAllowedException::MethodNotAllowedException()
+MethodNotAllowedException::MethodNotAllowedException(const ServerConfig& config)
 	: _value("405")
-	, _res(HttpResponse(405))
+	, _res(HttpResponse(config, 405))
 {}
 
 MethodNotAllowedException::~MethodNotAllowedException() throw()
@@ -92,9 +92,9 @@ const HttpResponse& MethodNotAllowedException::getResponse() const{
 	return _res;
 }
 
-RequestTimeoutException::RequestTimeoutException()
+RequestTimeoutException::RequestTimeoutException(const ServerConfig& config)
 	: _value("408")
-	, _res(HttpResponse(408))
+	, _res(HttpResponse(config, 408))
 {}
 
 RequestTimeoutException::~RequestTimeoutException() throw() {}
@@ -111,9 +111,9 @@ const HttpResponse& RequestTimeoutException::getResponse() const{
 	return _res;
 }
 
-ContentTooLargeException::ContentTooLargeException()
+ContentTooLargeException::ContentTooLargeException(const ServerConfig& config)
 	: _value("413")
-	, _res(HttpResponse(413))
+	, _res(HttpResponse(config, 413))
 {}
 
 ContentTooLargeException::~ContentTooLargeException() throw(){}
@@ -130,9 +130,9 @@ const HttpResponse& ContentTooLargeException::getResponse() const{
 	return _res;
 }
 
-URITooLongException::URITooLongException()
+URITooLongException::URITooLongException(const ServerConfig& config)
 	: _value("414")
-	, _res(HttpResponse(414))
+	, _res(HttpResponse(config, 414))
 {}
 
 URITooLongException::~URITooLongException() throw() {}
@@ -149,9 +149,9 @@ const HttpResponse& URITooLongException::getResponse() const{
 	return _res;
 }
 
-ExpectationFailedException::ExpectationFailedException()
+ExpectationFailedException::ExpectationFailedException(const ServerConfig& config)
 	: _value("417")
-	, _res(HttpResponse(417))
+	, _res(HttpResponse(config, 417))
 {}
 
 ExpectationFailedException::~ExpectationFailedException()throw() {}
@@ -168,9 +168,9 @@ const HttpResponse& ExpectationFailedException::getResponse() const{
 	return _res;
 }
 
-InternalServerErrorException::InternalServerErrorException()
+InternalServerErrorException::InternalServerErrorException(const ServerConfig& config)
 	: _value("500")
-	, _res(HttpResponse(500))
+	, _res(HttpResponse(config, 500))
 {}
 
 InternalServerErrorException::~InternalServerErrorException() throw() {}
@@ -187,9 +187,9 @@ const HttpResponse& InternalServerErrorException::getResponse() const{
 	return _res;
 }
 
-NotImplementedException::NotImplementedException()
+NotImplementedException::NotImplementedException(const ServerConfig& config)
 	: _value("501")
-	, _res(HttpResponse(501))
+	, _res(HttpResponse(config, 501))
 {}
 
 NotImplementedException::~NotImplementedException() throw(){}
@@ -206,9 +206,9 @@ const HttpResponse& NotImplementedException::getResponse() const{
 	return _res;
 }
 
-BadGatewayException::BadGatewayException()
+BadGatewayException::BadGatewayException(const ServerConfig& config)
 	: _value("502")
-	, _res(HttpResponse(502))
+	, _res(HttpResponse(config, 502))
 {}
 
 BadGatewayException::~BadGatewayException() throw(){}
@@ -225,9 +225,9 @@ const HttpResponse& BadGatewayException::getResponse() const{
 	return _res;
 }
 
-GatewayTimeoutException::GatewayTimeoutException()
+GatewayTimeoutException::GatewayTimeoutException(const ServerConfig& config)
 	: _value("504")
-	, _res(HttpResponse(504))
+	, _res(HttpResponse(config, 504))
 {}
 
 GatewayTimeoutException::~GatewayTimeoutException() throw(){}
@@ -244,9 +244,9 @@ const HttpResponse& GatewayTimeoutException::getResponse() const{
 	return _res;
 }
 
-HttpVersionNotSupportedException::HttpVersionNotSupportedException()
+HttpVersionNotSupportedException::HttpVersionNotSupportedException(const ServerConfig& config)
 	: _value("505")
-	, _res(HttpResponse(505))
+	, _res(HttpResponse(config, 505))
 {}
 
 HttpVersionNotSupportedException::~HttpVersionNotSupportedException() throw(){}

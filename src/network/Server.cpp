@@ -1,6 +1,7 @@
 #include "../../include/network/Server.hpp"
 #include "../../include/cgi/CgiHandler.hpp"
 #include "../../include/utils/Utils.hpp"
+#include "HttpExceptions.hpp"
 
 volatile sig_atomic_t g_running = 1;
 
@@ -146,48 +147,48 @@ std::string Server::buildHttpResponse(int statusCode, const std::string& body,
     return oss.str();
 }
 
-std::string Server::handleStaticRequest(const HttpRequest& request, const RouteResult& route) const
+std::string Server::handleStaticRequest(const HttpRequest& request, const int& port) const
 {
-    const std::string& method = request.getMethod();
+    const std::string&  method = request.getMethod();
+    const RouteResult&  route = request.getRoute();
+    const ServerConfig& config = _router.matchServer(_configs, port, "");
 
     if (method == "GET")
     {
+        std::cout << "\nGET received\n";
         struct stat st;
         if (stat(route.resolvedPath.c_str(), &st) != 0 || S_ISDIR(st.st_mode))
-            return buildHttpResponse(404, "404 Not Found");
-
+            throw (NotFoundException(config));
         std::ifstream file(route.resolvedPath.c_str(), std::ios::in | std::ios::binary);
         if (!file.is_open())
-            return buildHttpResponse(404, "404 Not Found");
-
-        std::ostringstream content;
-        content << file.rdbuf();
-        return buildHttpResponse(200, content.str(), "text/html");
+            throw (NotFoundException(config));
+        HttpResponse res = HttpResponse(config, request, 200);
+        return res.generateFormatedResponse();
     }
     else if (method == "POST")
     {
         std::ofstream file(route.resolvedPath.c_str(), std::ios::out | std::ios::binary);
         if (!file.is_open())
-            return buildHttpResponse(500, "500 Internal Server Error");
-
+            throw InternalServerErrorException(config);
         std::string body = request.getBodyStr();
         file.write(body.c_str(), body.size());
-        return buildHttpResponse(201, "201 Created");
+        HttpResponse res = HttpResponse(config, request, 201);
+        return res.generateFormatedResponse();
     }
     else if (method == "DELETE")
     {
         if (std::remove(route.resolvedPath.c_str()) != 0)
-            return buildHttpResponse(404, "404 Not Found");
-        return buildHttpResponse(204, "");
+            throw (NotFoundException(config));
+        HttpResponse res = HttpResponse(config, request, 204);
+        return res.generateFormatedResponse();
     }
-    return buildHttpResponse(405, "405 Method Not Allowed");
+    throw(MethodNotAllowedException(config));
 }
 
 //handle existing clients   
 bool Server::readClient(size_t index)
 {
     char buffer[1024];
-    
     int client_fd = _fds[index].fd; // gets the client's fd from _fds
     std::map<int, Client>::iterator it; 
 
@@ -200,6 +201,7 @@ bool Server::readClient(size_t index)
     if (bytesReceived > 0)
     {
         Client& client = it->second;
+        int     port = client.getServerPort();
         client.appendInput(buffer, bytesReceived);
 
         if (client.isResponseQueued() || client.getCgi() != NULL)
@@ -244,12 +246,17 @@ bool Server::readClient(size_t index)
 
         if (route.statusCode != 0)
         {
-            std::string extraHeaders;
-            if ((route.statusCode == 301 || route.statusCode == 302) && route.location)
-                extraHeaders = "Location: " + route.location->redirectUrl + "\r\n";
-
-            std::string body = Utils::toString(route.statusCode) + " " + getReasonPhrase(route.statusCode);
-            std::string resp = buildHttpResponse(route.statusCode, body, "text/plain", extraHeaders);
+            const ServerConfig& config = _router.matchServer(_configs, port, "");
+            HttpResponse res = HttpResponse(config, request, route.statusCode);
+            
+            if (route.statusCode == 301 && route.location){
+                std::list<std::string> value;
+                value.push_back(route.location->redirectUrl);
+                std::cout << value.front() << '\n';
+                res.replaceHeader("Location", value);
+            }
+            
+            std::string resp = res.generateFormatedResponse();
             if (queueResponse(index, resp))
                 client.markResponseQueued();
             return true;
@@ -270,7 +277,19 @@ bool Server::readClient(size_t index)
             return true;
         }
 
-        std::string staticResp = handleStaticRequest(request, route);
+        std::string staticResp;
+        try{
+            staticResp = handleStaticRequest(request, port);
+        }
+        catch(const NotFoundException& e){
+            staticResp = e.getResponse().generateFormatedResponse();
+        }
+        catch(const InternalServerErrorException& e){
+            staticResp = e.getResponse().generateFormatedResponse();
+        }
+        catch(const MethodNotAllowedException& e){
+            staticResp = e.getResponse().generateFormatedResponse();
+        }
         if (queueResponse(index, staticResp))
             client.markResponseQueued();
         return true;
