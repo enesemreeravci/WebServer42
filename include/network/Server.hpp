@@ -67,12 +67,9 @@ class Server
     
         std::vector<ServerConfig> _configs; // to store the all parsed server blocks
         Router _router;
-        std::map<int, int> _listenFdToPort; // to keep track of which listenin socket fd is connected to which port      
-        std::string buildHttpResponse(int statusCode, const std::string& body,
-                                      const std::string& contentType = "text/plain",
-                                      const std::string& extraHeaders = "") const;
+        std::map<int, int> _listenFdToPort; // to keep track of which listenin socket fd is connected to which port
+
         std::string handleStaticRequest(const HttpRequest& request, const int& port) const;
-        void handleSignal(int sig);
     public:
         Server();
         ~Server();

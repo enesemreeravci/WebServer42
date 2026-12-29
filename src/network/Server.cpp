@@ -111,42 +111,6 @@ void Server::acceptClient(int listenFd)
     std::cout << "New client has successfully connected, FD is: " << client_fd << std::endl;
 }
 
-static std::string getReasonPhrase(int code)
-{
-    switch (code)
-    {
-        case 200: return "OK";
-        case 201: return "Created";
-        case 204: return "No Content";
-        case 301: return "Moved Permanently";
-        case 302: return "Found";
-        case 400: return "Bad Request";
-        case 403: return "Forbidden";
-        case 404: return "Not Found";
-        case 405: return "Method Not Allowed";
-        case 413: return "Payload Too Large";
-        case 500: return "Internal Server Error";
-        case 501: return "Not Implemented";
-        default:  return "OK";
-    }
-}
-
-std::string Server::buildHttpResponse(int statusCode, const std::string& body,
-                                      const std::string& contentType,
-                                      const std::string& extraHeaders) const
-{
-    std::ostringstream oss;
-    oss << "HTTP/1.1 " << statusCode << " " << getReasonPhrase(statusCode) << "\r\n";
-    if (!contentType.empty())
-        oss << "Content-Type: " << contentType << "\r\n";
-    oss << "Content-Length: " << body.size() << "\r\n";
-    if (!extraHeaders.empty())
-        oss << extraHeaders;
-    oss << "Connection: close\r\n\r\n";
-    oss << body;
-    return oss.str();
-}
-
 std::string Server::handleStaticRequest(const HttpRequest& request, const int& port) const
 {
     const std::string&  method = request.getMethod();
@@ -621,9 +585,7 @@ void Server::run()
                     continue;
             }
             else if ((_fds[i].revents & POLLIN) && isListeninSocket(currentFd))
-            {
                 acceptClient(currentFd);
-            }
             else if (_clients.find(currentFd) != _clients.end())
             {
                 if (HandleClientEvent(i, monitoredCount))
