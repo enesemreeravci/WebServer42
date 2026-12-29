@@ -6,11 +6,15 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 15:21:52 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/28 11:41:36 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/29 14:09:33 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpExceptions.hpp"
+
+HttpException::HttpException(){};
+
+HttpException::~HttpException() throw() {};
 
 BadRequestException::BadRequestException(const ServerConfig& config)
 	: _value("400")

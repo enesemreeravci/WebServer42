@@ -225,14 +225,12 @@ bool Server::readClient(size_t index)
                     break;
                 } 
                 else
-                {
                     emptyPasses = 0;
-                }
             }
         }
-        catch (const HttpParser::parserException& e)
+        catch (const HttpException& e)
         {
-            std::string errResp = buildHttpResponse(400, std::string("400 Bad Request: ") + e.what());
+            std::string errResp = e.getResponse().generateFormatedResponse();
             if (queueResponse(index, errResp))
                 client.markResponseQueued();
             return true;
@@ -267,10 +265,13 @@ bool Server::readClient(size_t index)
             std::string interpreter = (route.location) ? route.location->cgiPass : "";
             std::vector<std::string> envVars = CgiHandler::buildEnv(request, route);
             std::string reqBody = request.getBodyStr();
+            const ServerConfig& config = _router.matchServer(_configs, port, "");
 
-            if (!startCgiForClient(client_fd, route.resolvedPath, interpreter, envVars, reqBody))
-            {
-                std::string errResp = buildHttpResponse(500, "500 Internal Server Error");
+            try{
+                startCgiForClient(client_fd, route.resolvedPath, interpreter, envVars, reqBody, config);
+            }
+            catch (const HttpException& e){
+                std::string errResp = e.getResponse().generateFormatedResponse();
                 if (queueResponse(index, errResp))
                     client.markResponseQueued();
             }
@@ -281,13 +282,7 @@ bool Server::readClient(size_t index)
         try{
             staticResp = handleStaticRequest(request, port);
         }
-        catch(const NotFoundException& e){
-            staticResp = e.getResponse().generateFormatedResponse();
-        }
-        catch(const InternalServerErrorException& e){
-            staticResp = e.getResponse().generateFormatedResponse();
-        }
-        catch(const MethodNotAllowedException& e){
+        catch(const HttpException& e){
             staticResp = e.getResponse().generateFormatedResponse();
         }
         if (queueResponse(index, staticResp))
@@ -426,6 +421,7 @@ void Server::checkPendingCgi()
         int clientFd = it->first;
         Client& client = it->second;
         CgiHandler* cgi = client.getCgi();
+        const ServerConfig& config = _router.matchServer(_configs, client.getServerPort(), "");
         if(cgi == NULL)
             continue;
         
@@ -455,17 +451,14 @@ void Server::checkPendingCgi()
                 cleanupClientCgi(client, false); // clean and termiante it
 
                 std::string response;
-                if(status == REAP_ERROR)
-                {
-                    response =
-                    "HTTP/1.1 502 Bad Gateway\r\n"
-                    "Content-Type: text/plain\r\n"
-                    "Content-Length: 15\r\n\r\n"
-                    "502 Bad Gateway";
+                try{
+                    if(status == REAP_ERROR)
+                        throw (BadGatewayException(config));
+                    else
+                        response =  CgiHandler::formatResponse(cgiOutput, config);
                 }
-                else
-                {
-                    response =  CgiHandler::formatResponse(cgiOutput);
+                catch (const HttpException& e){
+                    response = e.getResponse().generateFormatedResponse();
                 }
             
                 client.setOutput(response);
@@ -551,46 +544,40 @@ bool Server::HandleClientEvent(size_t index, size_t& monitoredCount)
     short revents = _fds[index].revents;
     bool shouldRemoveClient = false;
 
-    if (revents & POLLIN)
-    {
-        if (!readClient(index))
-            shouldRemoveClient = true;
+    if (revents & POLLIN){
+         shouldRemoveClient = !readClient(index);
     }
 
-    if ((revents & POLLOUT) && !shouldRemoveClient)
-    {
-        if (!writeClient(index))
-            shouldRemoveClient = true;
+    if ((revents & POLLOUT) && !shouldRemoveClient){
+            shouldRemoveClient = !writeClient(index);
     }
 
     if ((revents & (POLLERR | POLLHUP | POLLNVAL)) && !(revents & POLLIN))
-    {
         shouldRemoveClient = true;
-    }
 
     if (shouldRemoveClient)
     {
         removeClient(index);
         --monitoredCount;
-        return true;
     }
 
-    return false;
+    return shouldRemoveClient;
 }
 
-bool Server::startCgiForClient(int clientFd, const std::string& scriptPath,
-                                             const std::string& interpreterPath,
-                                             const std::vector<std::string>& envVars,
-                                             const std::string& requestBody)
+bool Server::startCgiForClient(int clientFd, const std::string& scriptPath
+                                           , const std::string& interpreterPath
+                                           , const std::vector<std::string>& envVars
+                                           , const std::string& requestBody
+                                           , const ServerConfig& config)
 {
 
     std::map<int, Client>::iterator it = _clients.find(clientFd);
     if(it == _clients.end())
-        return false;
+        throw(InternalServerErrorException(config));
     Client& client = it->second;
 
     if(client.getCgi() != NULL)
-        return false;    // already there is active cgi client
+        throw(InternalServerErrorException(config));// already there is active cgi client
 
     CgiHandler* cgi = new CgiHandler();
     cgi->setInputBuffer(requestBody);
@@ -598,7 +585,7 @@ bool Server::startCgiForClient(int clientFd, const std::string& scriptPath,
     if(!cgi->startProcess(scriptPath, interpreterPath, envVars))
     {
         delete cgi;
-        return false;
+        throw(InternalServerErrorException(config));
     }
 
     client.setCgi(cgi);

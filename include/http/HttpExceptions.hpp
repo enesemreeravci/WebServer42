@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 21:39:55 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/28 11:41:12 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/29 14:04:30 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,7 +19,16 @@
 
 struct ServerConfig;
 
-class BadRequestException: public std::exception{
+//Abstract base class to make catch blocks for errors smaller
+class HttpException: public std::exception{
+	protected:
+		HttpException();
+	public:
+		virtual ~HttpException() throw();
+		virtual const HttpResponse& getResponse() const = 0;
+};
+
+class BadRequestException: public HttpException{
 	private:
 		std::string 	_value;
 		HttpResponse	_res;
@@ -33,7 +42,7 @@ class BadRequestException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class ForbiddenException: public std::exception{
+class ForbiddenException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -46,7 +55,7 @@ class ForbiddenException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class NotFoundException: public std::exception{
+class NotFoundException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -59,7 +68,7 @@ class NotFoundException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class MethodNotAllowedException: public std::exception{
+class MethodNotAllowedException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -72,7 +81,7 @@ class MethodNotAllowedException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class RequestTimeoutException: public std::exception{
+class RequestTimeoutException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -85,7 +94,7 @@ class RequestTimeoutException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class ContentTooLargeException: public std::exception{
+class ContentTooLargeException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -98,7 +107,7 @@ class ContentTooLargeException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class URITooLongException: public std::exception{
+class URITooLongException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -111,7 +120,7 @@ class URITooLongException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class ExpectationFailedException: public std::exception{
+class ExpectationFailedException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -124,7 +133,7 @@ class ExpectationFailedException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class InternalServerErrorException: public std::exception{
+class InternalServerErrorException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -137,7 +146,7 @@ class InternalServerErrorException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class NotImplementedException: public std::exception{
+class NotImplementedException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -150,7 +159,7 @@ class NotImplementedException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class BadGatewayException: public std::exception{
+class BadGatewayException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -163,7 +172,7 @@ class BadGatewayException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class GatewayTimeoutException: public std::exception{
+class GatewayTimeoutException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;
@@ -176,7 +185,7 @@ class GatewayTimeoutException: public std::exception{
 		const HttpResponse& getResponse() const;
 };
 
-class HttpVersionNotSupportedException: public std::exception{
+class HttpVersionNotSupportedException: public HttpException{
 	private:
 		std::string		_value;
 		HttpResponse	_res;

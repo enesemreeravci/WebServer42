@@ -15,6 +15,7 @@
 #include <cctype>
 #include "../config/Router.hpp"
 #include "../http/HttpRequest.hpp"
+#include "ServerConfig.hpp"
 
 enum ReapResult
 {
@@ -64,7 +65,7 @@ class CgiHandler
         const std::string& getOutputBuffer() const;
         bool isTimedOut(int timeoutSeconds) const;
 
-        static std::string formatResponse(const std::string& cgiOutput);
+        static std::string formatResponse(const std::string& cgiOutput, const ServerConfig& config);
 };
 
 #endif

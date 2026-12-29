@@ -1,5 +1,6 @@
 #include "../../include/cgi/CgiHandler.hpp"
 #include "../../include/utils/Utils.hpp"
+#include "HttpExceptions.hpp"
 
 CgiHandler::CgiHandler()
 {
@@ -366,7 +367,7 @@ std::vector<std::string> CgiHandler::buildEnv(const HttpRequest& request, const 
 // CGI output always has 2 parts separated by an empty line:
 // 1. CGI Headers (Content-Type, optional Status, etc.)
 // 2. Response Body
-std::string CgiHandler::formatResponse(const std::string& cgiOutput)
+std::string CgiHandler::formatResponse(const std::string& cgiOutput, const ServerConfig& config)
 {
     size_t sepPos = cgiOutput.find("\r\n\r\n");
     size_t sepLen = 4;
@@ -380,13 +381,7 @@ std::string CgiHandler::formatResponse(const std::string& cgiOutput)
 
     // RFC 3875: If there is no header-body separator, the CGI output is invalid
     if (sepPos == std::string::npos)
-    {
-        return "HTTP/1.1 502 Bad Gateway\r\n"
-               "Content-Type: text/plain\r\n"
-               "Content-Length: 15\r\n"
-               "Connection: close\r\n\r\n"
-               "502 Bad Gateway";
-    }
+        throw (BadGatewayException(config));
 
     std::string rawHeaders = cgiOutput.substr(0, sepPos);
     std::string body = cgiOutput.substr(sepPos + sepLen);

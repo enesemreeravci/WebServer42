@@ -6,12 +6,13 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/08 15:50:12 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/13 18:48:35 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/29 14:07:25 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpParser.hpp"
 #include "HttpRequestSamples.hpp"
+#include "HttpExceptions.hpp"
 #include <ctime>
 
 static void checkTimeout(std::time_t start)
@@ -45,7 +46,7 @@ int main(void){
 			std::cout << "Request Leftovers: |" << *valid_it << "|\n";
 			std::cout << "Request Received:\n" << req << std::endl;
 		}
-		catch (HttpParser::parserException& e){
+		catch (const HttpException& e){
 			std::cerr << "Parsing error: " << e.what() << std::endl;
 		}
 	}

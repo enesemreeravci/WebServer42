@@ -55,7 +55,8 @@ class Server
         bool startCgiForClient(int clientFd, const std::string& scriptPath,
                                              const std::string& interpreterPath,
                                              const std::vector<std::string>& envVars,
-                                             const std::string& requestBody);
+                                             const std::string& requestBody,
+                                             const ServerConfig& config);
 
         void registerCgiPipe(int pipeFd, int clientFd, short events);
 
