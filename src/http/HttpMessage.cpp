@@ -6,13 +6,17 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/17 15:48:14 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/28 17:59:31 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/30 15:53:33 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "HttpMessage.hpp"
 
-HttpMessage::HttpMessage(){}
+HttpMessage::HttpMessage()
+	: _start_line("")
+	, _body_fd(-1)
+	, _instance(0)
+{}
 
 HttpMessage::HttpMessage(unsigned int instance)
 	: _start_line("")
@@ -24,7 +28,10 @@ HttpMessage::HttpMessage(const HttpMessage& other)
 	: _start_line(other._start_line)
 	, _header(other._header)
 	, _body(other._body)
-	, _body_fd(-1)
+	, _body_fd(other._body_fd)
+	, _instance(other._instance)
+	, _trailer(other._trailer)
+	, _selected_config(other._selected_config)
 {}
 
 HttpMessage& HttpMessage::operator=(const HttpMessage& other){
@@ -32,6 +39,10 @@ HttpMessage& HttpMessage::operator=(const HttpMessage& other){
 		this->_start_line = other._start_line;
 		this->_header = other._header;
 		this->_body = other._body;
+		this->_body_fd = other._body_fd;
+		this->_instance = other._instance;
+		this->_trailer = other._trailer;
+		this->_selected_config = other._selected_config;
 	}
 	return (*this);
 }

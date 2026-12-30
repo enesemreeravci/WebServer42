@@ -6,7 +6,7 @@
 /*   By: akonstan <akonstan@student.42warsaw.pl>    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/22 16:50:57 by akonstan          #+#    #+#             */
-/*   Updated: 2026/12/22 16:51:25 by akonstan         ###   ########.fr       */
+/*   Updated: 2026/12/30 18:08:45 by akonstan         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -129,6 +129,7 @@ std::vector<std::string> ConfigParser::parseDirectiveArgs(const std::vector<std:
 }
 
 // server { ... }
+// God help me, what is happening here
 ServerConfig ConfigParser::parseServerBlock(const std::vector<std::string>& tokens, size_t& index)
 {
     ServerConfig server;    
@@ -217,7 +218,7 @@ ServerConfig ConfigParser::parseServerBlock(const std::vector<std::string>& toke
                 {
                     int code;
                     std::istringstream iss(args[i]);
-                    iss >>  code;
+                    iss >> code;
                     if(iss.fail() || !iss.eof())
                         throw std::runtime_error("Config error: stringstrem error_page");
                     server.errorPages[code] = args.back();
@@ -244,6 +245,7 @@ ServerConfig ConfigParser::parseServerBlock(const std::vector<std::string>& toke
 }
 
 // location /path { ... }
+// Add here client body max size as a directive 
 LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& tokens, size_t& index)
 {
     LocationConfig loc;
@@ -296,6 +298,7 @@ LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& 
             if(args.size() != 1)
                 throw std::runtime_error("Config error: 'upload_store'");
             loc.uploadStore = args[0];
+            //const
         }
         else if(directive == "cgi_ext")
         {
