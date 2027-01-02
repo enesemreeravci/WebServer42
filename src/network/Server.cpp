@@ -1,6 +1,11 @@
 #include "../../include/network/Server.hpp"
 #include "../../include/cgi/CgiHandler.hpp"
 #include "../../include/utils/Utils.hpp"
+#include "../../include/http/StaticHandler.hpp"
+
+static const int CGI_TIMEOUT = 10;    // seconds
+static const int CLIENT_TIMEOUT = 30; // seconds without receiving or sending anything
+static const int DRAIN_TIMEOUT = 3;   // seconds, see writeClient
 
 volatile sig_atomic_t g_running = 1;
 
@@ -15,6 +20,9 @@ Server::~Server()
         cleanupClientCgi(it->second, true);
     }
     _clients.clear();
+    // they all received SIGKILL, so this does not wait
+    for(size_t i = 0; i < _pendingReap.size(); ++i)
+        waitpid(_pendingReap[i], NULL, 0);
 
     // clean up remaining fds
     for(size_t i = 0; i < _fds.size(); i++)
@@ -23,13 +31,13 @@ Server::~Server()
     }
     _fds.clear();
     _listenFds.clear();
-    _listenFdToPort.clear();
+    _listenFdToAddress.clear();
 
     
 }
 
 
-bool Server::setupListeninSocket(int port)
+bool Server::setupListeninSocket(const std::string& host, int port)
 {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd == -1)
@@ -42,22 +50,32 @@ bool Server::setupListeninSocket(int port)
         return false;
     }
 
-    struct sockaddr_in addr;
-    std::memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY); //or INADDR_LOOPBACK
-
-    if (bind(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0 ||
-        listen(fd, SOMAXCONN) < 0 ||
-        (!Utils::setNonBlocking(fd)))
+    // converts "127.0.0.1" or "localhost" to an address
+    struct addrinfo hints;
+    struct addrinfo* addr = NULL;
+    std::memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    int error = getaddrinfo(host.c_str(), Utils::toString(port).c_str(), &hints, &addr);
+    if (error != 0)
     {
+        std::cerr << host << ": " << gai_strerror(error) << std::endl;
+        close(fd);
+        return false;
+    }
+    int bound = bind(fd, addr->ai_addr, addr->ai_addrlen);
+    freeaddrinfo(addr);
+
+    if (bound < 0 || listen(fd, SOMAXCONN) < 0 ||
+        !Utils::setNonBlocking(fd) || !Utils::setCloseOnExec(fd))
+    {
+        perror("bind/listen");
         close(fd);
         return false;
     }
 
     _listenFds.push_back(fd);
-    _listenFdToPort[fd] = port;
+    _listenFdToAddress[fd] = std::make_pair(host, port);
 
     struct pollfd pfd;
     pfd.fd = fd;
@@ -88,14 +106,24 @@ void Server::acceptClient(int listenFd)
         return;
     }
 
-    if (!Utils::setNonBlocking(client_fd))
+    if (!Utils::setNonBlocking(client_fd) || !Utils::setCloseOnExec(client_fd))
     {
         close(client_fd);
         return;
     }
 
     Client client_obj(client_fd);
-    client_obj.setServerPort(_listenFdToPort[listenFd]);
+    const std::pair<std::string, int>& address = _listenFdToAddress[listenFd];
+    client_obj.setListenAddress(address.first, address.second);
+
+    // The parser stops at the largest limit of this address, the exact one is checked by the router
+    size_t bodyLimit = 0;
+    for(size_t i = 0; i < _configs.size(); ++i)
+    {
+        if(_configs[i].host == address.first && _configs[i].port == address.second)
+            bodyLimit = std::max(bodyLimit, _configs[i].clientMaxBodySize);
+    }
+    client_obj.setBodyLimit(bodyLimit);
     if (!_clients.insert(std::make_pair(client_fd, client_obj)).second)
     {
         close(client_fd);
@@ -124,10 +152,19 @@ static std::string getReasonPhrase(int code)
         case 403: return "Forbidden";
         case 404: return "Not Found";
         case 405: return "Method Not Allowed";
+        case 303: return "See Other";
+        case 307: return "Temporary Redirect";
+        case 308: return "Permanent Redirect";
+        case 408: return "Request Timeout";
         case 413: return "Payload Too Large";
+        case 414: return "URI Too Long";
+        case 431: return "Request Header Fields Too Large";
         case 500: return "Internal Server Error";
         case 501: return "Not Implemented";
-        default:  return "OK";
+        case 502: return "Bad Gateway";
+        case 504: return "Gateway Timeout";
+        case 505: return "HTTP Version Not Supported";
+        default:  return "Unknown";
     }
 }
 
@@ -137,9 +174,12 @@ std::string Server::buildHttpResponse(int statusCode, const std::string& body,
 {
     std::ostringstream oss;
     oss << "HTTP/1.1 " << statusCode << " " << getReasonPhrase(statusCode) << "\r\n";
-    if (!contentType.empty())
-        oss << "Content-Type: " << contentType << "\r\n";
-    oss << "Content-Length: " << body.size() << "\r\n";
+    if (statusCode != 204) // 204 never has a body
+    {
+        if (!contentType.empty())
+            oss << "Content-Type: " << contentType << "\r\n";
+        oss << "Content-Length: " << body.size() << "\r\n";
+    }
     if (!extraHeaders.empty())
         oss << extraHeaders;
     oss << "Connection: close\r\n\r\n";
@@ -147,41 +187,88 @@ std::string Server::buildHttpResponse(int statusCode, const std::string& body,
     return oss.str();
 }
 
-std::string Server::handleStaticRequest(const HttpRequest& request, const RouteResult& route) const
+// Uses the error_page of the config file, or a default page if there is none
+std::string Server::buildErrorResponse(int statusCode, const ServerConfig& server,
+                                       const std::string& extraHeaders) const
 {
-    const std::string& method = request.getMethod();
+    std::string body;
+    std::map<int, std::string>::const_iterator page = server.errorPages.find(statusCode);
 
-    if (method == "GET")
+    if (page == server.errorPages.end() || !Utils::readFile(server.root + page->second, body))
     {
-        struct stat st;
-        if (stat(route.resolvedPath.c_str(), &st) != 0 || S_ISDIR(st.st_mode))
-            return buildHttpResponse(404, "404 Not Found");
-
-        std::ifstream file(route.resolvedPath.c_str(), std::ios::in | std::ios::binary);
-        if (!file.is_open())
-            return buildHttpResponse(404, "404 Not Found");
-
-        std::ostringstream content;
-        content << file.rdbuf();
-        return buildHttpResponse(200, content.str(), "text/html");
+        std::string title = Utils::toString(statusCode) + " " + getReasonPhrase(statusCode);
+        body = "<!DOCTYPE html>\n<html><head><title>" + title + "</title></head>\n"
+               "<body><h1>" + title + "</h1></body></html>\n";
     }
-    else if (method == "POST")
+    return buildHttpResponse(statusCode, body, "text/html", extraHeaders);
+}
+
+const ServerConfig& Server::getClientServer(const Client& client) const
+{
+    return _router.matchServer(_configs, client.getServerHost(), client.getServerPort(), client.getRequest());
+}
+
+void Server::queueError(size_t index, Client& client, int statusCode, const std::string& extraHeaders)
+{
+    if (queueResponse(index, buildErrorResponse(statusCode, getClientServer(client), extraHeaders)))
+        client.markResponseQueued();
+}
+
+// The request is complete: find out what it asks for and answer, or start the CGI
+void Server::routeRequest(size_t index, Client& client)
+{
+    const HttpRequest& request = client.getRequest();
+    RouteResult route = _router.resolve(getClientServer(client), request);
+
+    if (route.statusCode >= 400)
     {
-        std::ofstream file(route.resolvedPath.c_str(), std::ios::out | std::ios::binary);
-        if (!file.is_open())
-            return buildHttpResponse(500, "500 Internal Server Error");
+        std::string extraHeaders;
+        if (route.statusCode == 405) // the client must be told what is allowed
+        {
+            const std::vector<std::string>& methods = route.location->allowedMethods;
+            extraHeaders = "Allow: ";
+            for (size_t i = 0; i < methods.size(); ++i)
+                extraHeaders += (i == 0 ? "" : ", ") + methods[i];
+            extraHeaders += "\r\n";
+        }
+        queueError(index, client, route.statusCode, extraHeaders);
+        return;
+    }
 
-        std::string body = request.getBodyStr();
-        file.write(body.c_str(), body.size());
-        return buildHttpResponse(201, "201 Created");
-    }
-    else if (method == "DELETE")
+    std::string response;
+    if (route.statusCode != 0) // "return" in the config file
     {
-        if (std::remove(route.resolvedPath.c_str()) != 0)
-            return buildHttpResponse(404, "404 Not Found");
-        return buildHttpResponse(204, "");
+        std::string body = Utils::toString(route.statusCode) + " " + getReasonPhrase(route.statusCode);
+        response = buildHttpResponse(route.statusCode, body, "text/plain",
+                                     "Location: " + route.location->redirectUrl + "\r\n");
     }
-    return buildHttpResponse(405, "405 Method Not Allowed");
+    else if (route.location->session)
+    {
+        SessionResponse session = _sessionHandler.handle(request);
+        response = buildHttpResponse(session.statusCode, session.body, "application/json", session.extraHeaders);
+    }
+    else if (route.isCgi && request.getMethod() != "DELETE")
+    {
+        if (!Utils::isRegularFile(route.resolvedPath))
+            queueError(index, client, 404);
+        else if (!startCgiForClient(client.getClientFd(), route.resolvedPath, route.cgiInterpreter,
+                                    CgiHandler::buildEnv(request, route), request.getBodyStr()))
+            queueError(index, client, 500);
+        return;
+    }
+    else
+    {
+        StaticResult result = StaticHandler::handle(request, route);
+        if (result.statusCode >= 400)
+        {
+            queueError(index, client, result.statusCode);
+            return;
+        }
+        response = buildHttpResponse(result.statusCode, result.body, result.contentType, result.extraHeaders);
+    }
+
+    if (queueResponse(index, response))
+        client.markResponseQueued();
 }
 
 //handle existing clients   
@@ -201,10 +288,12 @@ bool Server::readClient(size_t index)
     if (bytesReceived > 0)
     {
         Client& client = it->second;
-        client.appendInput(buffer, bytesReceived);
 
+        // already answering: read and forget, there is one request per connection
         if (client.isResponseQueued() || client.getCgi() != NULL)
             return true;
+        client.touch();
+        client.appendInput(buffer, bytesReceived);
 
         bool isComplete = false;
         try
@@ -231,49 +320,16 @@ bool Server::readClient(size_t index)
         }
         catch (const HttpParser::parserException& e)
         {
-            std::string errResp = buildHttpResponse(400, std::string("400 Bad Request: ") + e.what());
-            if (queueResponse(index, errResp))
-                client.markResponseQueued();
+            std::cerr << "Parsing error: " << e.what() << std::endl;
+            queueError(index, client, e.getStatusCode());
             return true;
         }
 
-        if (!isComplete)
-            return true;
-
-        const HttpRequest& request = client.getRequest();
-        RouteResult route = _router.resolve(_configs, client.getServerPort(), request);
-
-        if (route.statusCode != 0)
+        if (isComplete)
         {
-            std::string extraHeaders;
-            if ((route.statusCode == 301 || route.statusCode == 302) && route.location)
-                extraHeaders = "Location: " + route.location->redirectUrl + "\r\n";
-
-            std::string body = Utils::toString(route.statusCode) + " " + getReasonPhrase(route.statusCode);
-            std::string resp = buildHttpResponse(route.statusCode, body, "text/plain", extraHeaders);
-            if (queueResponse(index, resp))
-                client.markResponseQueued();
-            return true;
+            client.markRequestComplete();
+            routeRequest(index, client);
         }
-
-        if (route.isCgi)
-        {
-            std::string interpreter = (route.location) ? route.location->cgiPass : "";
-            std::vector<std::string> envVars = CgiHandler::buildEnv(request, route);
-            std::string reqBody = request.getBodyStr();
-
-            if (!startCgiForClient(client_fd, route.resolvedPath, interpreter, envVars, reqBody))
-            {
-                std::string errResp = buildHttpResponse(500, "500 Internal Server Error");
-                if (queueResponse(index, errResp))
-                    client.markResponseQueued();
-            }
-            return true;
-        }
-
-        std::string staticResp = handleStaticRequest(request, route);
-        if (queueResponse(index, staticResp))
-            client.markResponseQueued();
         return true;
     }
     else if(bytesReceived == 0)
@@ -349,12 +405,17 @@ bool Server::writeClient(size_t index)
     if(bytesWritten > 0)
     {
         client.advanceSent(bytesWritten);
+        client.touch();
         if(!client.hasPendingOutput()) // if it returns false. all response bytes have been sent
         {
-            _fds[index].events &= ~POLLOUT; // if no bytes remain, events &= ~pollout stops monitoring this cleitn for write readiness
-            client.reset();
-            return true; // keep the connection open 
-        }  
+            if(client.isRequestComplete())
+                return false; // everything is done, close the connection
+
+            // The client is still sending (for example a body that is too large). Closing now
+            // could destroy our response before it is read, so ignore its data for a moment
+            _fds[index].events &= ~POLLOUT;
+            client.startDraining();
+        }
         return true;
     }
     else if (bytesWritten == 0)
@@ -413,17 +474,12 @@ void Server::checkPendingCgi()
         if(cgi == NULL)
             continue;
         
-        if(cgi->isTimedOut(10)) // timeout check, 10 sec
+        if(cgi->isTimedOut(CGI_TIMEOUT))
         {
             cleanupClientCgi(client, true);
 
-            std::string timeoutReap = 
-                "HTTP/1.1 504 Gateway Timeout\r\n"
-                "Content-Type: text/plain\r\n"
-                "Content-Length: 19\r\n\r\n"
-                "504 Gateway Timeout";
-
-            client.setOutput(timeoutReap);
+            client.touch();
+            client.setOutput(buildErrorResponse(504, getClientServer(client)));
             client.markResponseQueued();
             enableClientPollout(clientFd);
             continue;
@@ -439,19 +495,12 @@ void Server::checkPendingCgi()
                 cleanupClientCgi(client, false); // clean and termiante it
 
                 std::string response;
-                if(status == REAP_ERROR)
-                {
-                    response =
-                    "HTTP/1.1 502 Bad Gateway\r\n"
-                    "Content-Type: text/plain\r\n"
-                    "Content-Length: 15\r\n\r\n"
-                    "502 Bad Gateway";
-                }
-                else
-                {
-                    response =  CgiHandler::formatResponse(cgiOutput);
-                }
-            
+                if(status == REAP_FINISHED)
+                    response = CgiHandler::formatResponse(cgiOutput);
+                if(response.empty())
+                    response = buildErrorResponse(502, getClientServer(client));
+
+                client.touch();
                 client.setOutput(response);
                 client.markResponseQueued();
                 enableClientPollout(clientFd);
@@ -459,6 +508,45 @@ void Server::checkPendingCgi()
         }
     }
 }
+
+// collects the killed children, otherwise they stay as zombies
+void Server::reapKilledChildren()
+{
+    for(size_t i = 0; i < _pendingReap.size(); )
+    {
+        if(waitpid(_pendingReap[i], NULL, WNOHANG) == 0)
+            ++i; // not finished yet, try again in the next loop
+        else
+            _pendingReap.erase(_pendingReap.begin() + i);
+    }
+}
+
+// A client that stops sending or reading must not stay connected forever
+void Server::checkTimeouts()
+{
+    for(size_t i = 0; i < _fds.size(); )
+    {
+        std::map<int, Client>::iterator it = _clients.find(_fds[i].fd);
+        if(it == _clients.end() || it->second.getCgi() != NULL) // CGI has its own timeout
+        {
+            ++i;
+            continue;
+        }
+
+        Client& client = it->second;
+        if(!client.isIdle(client.isDraining() ? DRAIN_TIMEOUT : CLIENT_TIMEOUT))
+            ++i;
+        else if(!client.isResponseQueued() && client.hasPartialRequest())
+        {
+            client.touch();
+            queueError(i, client, 408);
+            ++i;
+        }
+        else
+            removeClient(i);
+    }
+}
+
 void Server::removePollFd(int fd)
 {
     _cgiToClientFd.erase(fd);
@@ -484,14 +572,17 @@ void Server::cleanupClientCgi(Client& client, bool terminate)
     if(cgi->getOutputFd() != -1)
         removePollFd(cgi->getOutputFd());
 
-    if(terminate)
+    if(terminate && cgi->isRunning())
+    {
         cgi->terminateChild();
+        _pendingReap.push_back(cgi->getPid());
+    }
     delete cgi;
     client.setCgi(NULL);
     
 }
 
-bool Server::HandleCgiPipeEvent(size_t index, size_t& monitoredCount)
+bool Server::HandleCgiPipeEvent(size_t index)
 {
     int currentFd = _fds[index].fd;
     short revents = _fds[index].revents;
@@ -503,16 +594,14 @@ bool Server::HandleCgiPipeEvent(size_t index, size_t& monitoredCount)
     if (cgi == NULL)
     {
         removePollFd(currentFd);
-        --monitoredCount;
         return true;
     }
 
-    if ((revents & POLLOUT) && currentFd == cgi->getInputFd())
+    if ((revents & (POLLOUT | POLLERR)) && currentFd == cgi->getInputFd())
     {
         if (cgi->writeToStdin())
         {
             removePollFd(currentFd);
-            --monitoredCount;
             return true;
         }
     }
@@ -522,7 +611,6 @@ bool Server::HandleCgiPipeEvent(size_t index, size_t& monitoredCount)
         if (cgi->readFromStdout())
         {
             removePollFd(currentFd);
-            --monitoredCount;
             return true;
         }
     }
@@ -530,7 +618,7 @@ bool Server::HandleCgiPipeEvent(size_t index, size_t& monitoredCount)
     return false;
 }
 
-bool Server::HandleClientEvent(size_t index, size_t& monitoredCount)
+bool Server::HandleClientEvent(size_t index)
 {
     short revents = _fds[index].revents;
     bool shouldRemoveClient = false;
@@ -555,7 +643,6 @@ bool Server::HandleClientEvent(size_t index, size_t& monitoredCount)
     if (shouldRemoveClient)
     {
         removeClient(index);
-        --monitoredCount;
         return true;
     }
 
@@ -592,41 +679,60 @@ bool Server::startCgiForClient(int clientFd, const std::string& scriptPath,
     return true;
 }
 
+// Every entry that poll() reported. Handlers may remove entries: the current one (then they
+// return true and the next entry is now at the same index) or later ones, so the size is
+// checked every time. New entries have revents == 0 and wait for the next poll()
+void Server::handleEvents()
+{
+    for (size_t i = 0; i < _fds.size(); )
+    {
+        int currentFd = _fds[i].fd;
+        bool removed = false;
+
+        if (_fds[i].revents != 0)
+        {
+            try
+            {
+                if (_cgiToClientFd.find(currentFd) != _cgiToClientFd.end())
+                    removed = HandleCgiPipeEvent(i);
+                else if (isListeninSocket(currentFd))
+                    acceptClient(currentFd);
+                else if (_clients.find(currentFd) != _clients.end())
+                    removed = HandleClientEvent(i);
+            }
+            catch (const std::exception& e) // for example out of memory: lose one client, not the server
+            {
+                std::cerr << "Request failed: " << e.what() << std::endl;
+                if (_clients.find(currentFd) != _clients.end())
+                {
+                    removeClient(i);
+                    removed = true;
+                }
+            }
+        }
+        if (!removed)
+            ++i;
+    }
+}
+
 void Server::run()
 {
     while (g_running)
     {
-        int readyFds = poll(&_fds[0], _fds.size(), 100);
+        // -1 happens when a signal interrupts poll(), g_running decides if we stop
+        if (poll(&_fds[0], _fds.size(), 100) == -1)
+            continue;
 
-        if (readyFds == -1)
+        handleEvents();
+        try
         {
-            perror("POLL");
-            return;
+            checkPendingCgi();
+            reapKilledChildren();
+            checkTimeouts();
         }
-
-        checkPendingCgi();
-
-        size_t monitoredCount = _fds.size();
-
-        for (size_t i = 0; i < monitoredCount; )
+        catch (const std::exception& e)
         {
-            int currentFd = _fds[i].fd;
-
-            if (_cgiToClientFd.find(currentFd) != _cgiToClientFd.end())
-            {
-                if (HandleCgiPipeEvent(i, monitoredCount))
-                    continue;
-            }
-            else if ((_fds[i].revents & POLLIN) && isListeninSocket(currentFd))
-            {
-                acceptClient(currentFd);
-            }
-            else if (_clients.find(currentFd) != _clients.end())
-            {
-                if (HandleClientEvent(i, monitoredCount))
-                    continue;
-            }
-            ++i;
+            std::cerr << "Server error: " << e.what() << std::endl;
         }
     }
 }
@@ -634,20 +740,20 @@ void Server::run()
 bool Server::initServers(const std::vector<ServerConfig>& configs)
 {
     _configs = configs;
-    std::vector<int> boundPorts;
-    std::vector<ServerConfig>::iterator it = _configs.begin();
+    std::vector<std::pair<std::string, int> > bound;
 
-
-    while(it != _configs.end())
+    for(size_t i = 0; i < _configs.size(); ++i)
     {
-        int port = it->port;
-        if (std::find(boundPorts.begin(), boundPorts.end(), port) == boundPorts.end())
+        std::pair<std::string, int> address(_configs[i].host, _configs[i].port);
+        if (std::find(bound.begin(), bound.end(), address) != bound.end())
+            continue; // several server_name on the same host:port share one socket
+
+        if(!setupListeninSocket(address.first, address.second))
         {
-            if(setupListeninSocket(port) == false)
-                return false;
-            boundPorts.push_back(port);
+            std::cerr << "Can not listen on " << address.first << ":" << address.second << std::endl;
+            return false;
         }
-        ++it;
+        bound.push_back(address);
     }
     return true;
 }

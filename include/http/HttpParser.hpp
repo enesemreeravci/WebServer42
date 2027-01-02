@@ -130,10 +130,12 @@ class HttpParser{
 		class parserException: public std::exception{
 			private:
 				std::string _value;
+				int _status_code;
 			public:
-				parserException(const char* value): _value(value){};
+				parserException(const char* value, int status_code = 400): _value(value), _status_code(status_code){};
 				~parserException() throw() {};
 				
+				int getStatusCode() const throw() { return _status_code; }
 				const char* what() const throw(){
 					return _value.c_str();
 				}

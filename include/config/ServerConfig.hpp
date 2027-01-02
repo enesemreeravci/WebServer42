@@ -10,12 +10,14 @@ struct LocationConfig
 {   
     std::string path; // "/"  "/cgi-bin"
     std::string root;
+    bool ownRoot; // true = root was written in this location, so its path is not added to the root
     std::string index;
     std::vector<std::string> allowedMethods; // get post delete
     bool autoindex; // default false;
     std::string uploadStore; 
-    std::string cgiExt; // .py
-    std::string cgiPass; // /usr/bin/python3
+    std::vector<std::string> cgiExt; // .py .php
+    std::vector<std::string> cgiPass; // /usr/bin/python3 /usr/bin/php-cgi (same order as cgiExt)
+    bool session; // default false, true = handled by SessionHandler
     int redirectCode;
     std::string redirectUrl;
 

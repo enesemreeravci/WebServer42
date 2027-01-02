@@ -2,6 +2,7 @@
 
 Client::Client(int fd)
     : _cgi(NULL), _fd(fd), _serverPort(0), _bytesSent(0), _responseQueued(false),
+      _requestComplete(false), _draining(false), _lastActivity(std::time(NULL)),
       _parser(), _request(static_cast<unsigned int>(fd)) {}
 
 Client::~Client()
@@ -69,19 +70,40 @@ HttpParser& Client::getParser() { return _parser; }
 HttpRequest& Client::getRequest() {return _request; }
 const HttpRequest& Client::getRequest() const {return _request; }
 
-void Client::reset()
+void Client::markRequestComplete() { _requestComplete = true; }
+bool Client::isRequestComplete() const { return _requestComplete; }
+
+void Client::startDraining()
 {
-    _inputBuffer.clear();
-    _outputBuffer.clear();
-    _bytesSent = 0;
-    _responseQueued = false;
-    _parser = HttpParser();
-    _request = HttpRequest(static_cast<unsigned int>(_fd));
+    _draining = true;
+    touch(); // the drain time starts now
 }
 
-void Client::setServerPort(int port)
+bool Client::isDraining() const { return _draining; }
+
+void Client::touch() { _lastActivity = std::time(NULL); }
+
+bool Client::isIdle(int seconds) const
 {
+    return (std::time(NULL) - _lastActivity) >= seconds;
+}
+
+bool Client::hasPartialRequest() const
+{
+    return !_requestComplete && (!_inputBuffer.empty() || !_request.getMethod().empty());
+}
+
+void Client::setListenAddress(const std::string& host, int port)
+{
+    _serverHost = host;
     _serverPort = port;
 }
+
+void Client::setBodyLimit(size_t limit)
+{
+    _parser = HttpParser(8162, 8162, limit, limit);
+}
+
+const std::string& Client::getServerHost() const { return _serverHost; }
 
 int Client::getServerPort() const { return _serverPort; }

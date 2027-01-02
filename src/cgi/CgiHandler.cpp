@@ -67,9 +67,8 @@ bool CgiHandler::writeToStdin()
         }
         return false;
     }
-    if((written == -1))
-        return false;
-    
+    // error: the script closed its stdin without reading everything, which is allowed.
+    // Keeping the pipe would wake up poll() forever
     Utils::closeFd(_inputFd);
     return true;
 }
@@ -87,9 +86,6 @@ bool CgiHandler::readFromStdout()
         return false;
     }
 
-    if((bytesRead == -1))
-        return false;
-    
     // eof or read error
     Utils::closeFd(_outputFd);
     return true;
@@ -153,14 +149,14 @@ ReapResult CgiHandler::reapChild()
 }
 
 
-// double check here after merge
-// it might cause the zombie process
+// SIGKILL because a script can ignore SIGTERM. The caller must still collect the
+// child with waitpid(), see Server::reapKilledChildren
 bool CgiHandler::terminateChild()
 {
     if(_pid <= 0)
         return false;
 
-    if(kill(_pid , SIGTERM) == -1) // standart graceful shutdown request
+    if(kill(_pid, SIGKILL) == -1)
         return false;
     _cancelRequested = true;
     return true;
@@ -204,6 +200,7 @@ bool CgiHandler::startProcess(const std::string& scriptPath,
     {
         close(fd1[1]);
         close(fd2[0]);
+        std::signal(SIGPIPE, SIG_DFL); // ignored in the server, the script expects the default
 
         if (dup2(fd1[0], STDIN_FILENO) == -1 || dup2(fd2[1], STDOUT_FILENO) == -1)
         {
@@ -257,7 +254,7 @@ bool CgiHandler::startProcess(const std::string& scriptPath,
         close(fd2[1]);
 
         _outputFd = fd2[0];
-        if (!Utils::setNonBlocking(_outputFd))
+        if (!Utils::setNonBlocking(_outputFd) || !Utils::setCloseOnExec(_outputFd))
         {
             close(fd1[1]);
             Utils::closeFd(_outputFd);
@@ -272,7 +269,7 @@ bool CgiHandler::startProcess(const std::string& scriptPath,
         else
         {
             _inputFd = fd1[1];
-            if (!Utils::setNonBlocking(_inputFd))
+            if (!Utils::setNonBlocking(_inputFd) || !Utils::setCloseOnExec(_inputFd))
             {
                 Utils::closeFd(_inputFd);
                 Utils::closeFd(_outputFd);
@@ -300,7 +297,9 @@ std::vector<std::string> CgiHandler::buildEnv(const HttpRequest& request, const 
     env.push_back("QUERY_STRING=" + queryString);
     env.push_back("SCRIPT_NAME=" + cleanPath);
     env.push_back("PATH_INFO=" + cleanPath);
-    env.push_back("SCRIPT_FILENAME=" + route.resolvedPath);
+    // the child does chdir() to the script directory, so the path must be relative to it
+    env.push_back("SCRIPT_FILENAME=" + Utils::extractFilename(route.resolvedPath));
+    env.push_back("REDIRECT_STATUS=200"); // php-cgi refuses to run without it
 
     // sever port and content_length
     
@@ -328,7 +327,10 @@ std::vector<std::string> CgiHandler::buildEnv(const HttpRequest& request, const 
         if(it->second.empty())
             continue;
 
-        std::string value = it->second.front();
+        // the parser splits values at ',' so join them again
+        std::string value;
+        for(std::list<std::string>::const_iterator part = it->second.begin(); part != it->second.end(); ++part)
+            value += (part == it->second.begin() ? "" : ", ") + *part;
         std::string upperKey = it->first;
 
         for(size_t i = 0; i < upperKey.size(); ++i)
@@ -353,7 +355,7 @@ std::vector<std::string> CgiHandler::buildEnv(const HttpRequest& request, const 
         {
             if(upperKey == "HOST")
             {
-                env.push_back("SERVER_NAME=" + value);
+                env.push_back("SERVER_NAME=" + value.substr(0, value.find(':')));
             }
             env.push_back("HTTP_" + upperKey + "=" + value);
         }
@@ -381,11 +383,7 @@ std::string CgiHandler::formatResponse(const std::string& cgiOutput)
     // RFC 3875: If there is no header-body separator, the CGI output is invalid
     if (sepPos == std::string::npos)
     {
-        return "HTTP/1.1 502 Bad Gateway\r\n"
-               "Content-Type: text/plain\r\n"
-               "Content-Length: 15\r\n"
-               "Connection: close\r\n\r\n"
-               "502 Bad Gateway";
+        return ""; // the server answers with its 502 page
     }
 
     std::string rawHeaders = cgiOutput.substr(0, sepPos);

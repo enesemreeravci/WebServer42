@@ -23,6 +23,7 @@ HttpMessage::HttpMessage(const HttpMessage& other)
 	, _header(other._header)
 	, _body(other._body)
 	, _body_fd(-1)
+	, _instance(other._instance)
 {}
 
 HttpMessage& HttpMessage::operator=(const HttpMessage& other){
@@ -119,11 +120,13 @@ void HttpMessage::openBodyFd(){
 	oss << "/tmp/webserv_body_" << _instance;
 
 	std::string filename = oss.str();
-	_body_fd = open(filename.c_str(), O_RDWR | O_CREAT | O_EXCL);
+	_body_fd = open(filename.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
 	if (_body_fd < 0)
 		throw(std::exception());
-	else
+	else{
 		unlink(filename.c_str());
+		fcntl(_body_fd, F_SETFD, FD_CLOEXEC); //not for the CGI
+	}
 }
 
 void HttpMessage::clearBody(){

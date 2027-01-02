@@ -3,6 +3,7 @@
 
 #include <string>
 #include <cstddef>
+#include <ctime>
 #include "../http/HttpParser.hpp"
 #include "../http/HttpRequest.hpp"
 
@@ -14,11 +15,15 @@ class Client
     private:
         CgiHandler* _cgi;
         int _fd; // connected socket descriptor
+        std::string _serverHost; // listen address the client connected to
         int _serverPort;
         std::string _inputBuffer; // stores recevied request bytes
         std::string _outputBuffer; // stores  response bytes waiting to be sent
         size_t _bytesSent; // tracks how much of the response has been transmitted
         bool _responseQueued;
+        bool _requestComplete; // false = error response sent before the whole request was read
+        bool _draining; // response sent, ignoring the rest of the request
+        time_t _lastActivity;
 
         HttpParser  _parser;
         HttpRequest _request;       
@@ -39,9 +44,18 @@ class Client
         const std::string& getInputBuffer() const;
         bool isResponseQueued() const;
         void markResponseQueued();
-        void reset();
 
-        void setServerPort(int port);
+        void markRequestComplete();
+        bool isRequestComplete() const;
+        void startDraining();
+        bool isDraining() const;
+        void touch(); // something was received or sent
+        bool isIdle(int seconds) const;
+        bool hasPartialRequest() const;
+
+        void setListenAddress(const std::string& host, int port);
+        void setBodyLimit(size_t limit);
+        const std::string& getServerHost() const;
         int getServerPort() const;
 
         std::string&        getMutableInputBuffer();

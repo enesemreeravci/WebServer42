@@ -95,7 +95,9 @@ bool HttpParser::isValidPath(const std::string& path){
 			next_dir = path_len;
 
 		std::string dir_name = path.substr(cur_dir + 1, next_dir - cur_dir - 1);
-		if (dir_name.empty() || dir_name == "")
+		if (dir_name.empty() && next_dir == path_len)
+			break; //trailing slash, e.g. /uploads/
+		if (dir_name.empty())
 			return false;
 		if (dir_name != "..")
 			depth += 1;
@@ -196,7 +198,7 @@ bool HttpParser::isValidTarget(const std::string& target){
 		if (std::isalnum(c) == 0  && allowed_chars.find(c) == std::string::npos)
 			return false;
 	}
-	if (in_hex == true)
+	if (in_hex == true && hex_digits != 2)
 		return false;
 	return true;
 }
@@ -443,7 +445,7 @@ bool HttpParser::extractVersion(const std::string& rawData, HttpRequest& req){
 	std::string version = rawData.substr(_str_pos, end - _str_pos);
 	_str_pos = end + 2;
 	if (isValidVersion(version) == false)
-		throw(parserException("34"));
+		throw(parserException("34", version.compare(0, 5, "HTTP/") == 0 ? 505 : 400));
 	req.setVersion(version);
 	return true;
 }
@@ -494,7 +496,7 @@ bool HttpParser::parseRequestLine(std::string& rawData, HttpRequest& req){
 	size_t cr_lf = rawData.find("\r\n");
 	if (cr_lf == std::string::npos){
 		if (rawData.size() >= _start_line_size_limit)
-			throw (parserException("8")); //protection against ram filling attack
+			throw (parserException("8", 414)); //protection against ram filling attack
 		return false;
 	}
 
@@ -513,6 +515,13 @@ bool HttpParser::parseStartLine(std::string& rawData, HttpMessage& msg){
 		|| checkParsingStatus(Start_line) == true)
 		return (true);
 
+	//The first line may arrive in several pieces, wait for all of it
+	if (rawData.find("\r\n") == std::string::npos){
+		if (rawData.size() >= _start_line_size_limit)
+			throw (parserException("8", 414));
+		return false;
+	}
+
 	switch (determineMessageType(rawData)){
 		case Response:
 			parseStatusLine(rawData, dynamic_cast<HttpResponse&>(msg));
@@ -521,7 +530,7 @@ bool HttpParser::parseStartLine(std::string& rawData, HttpMessage& msg){
 			parseRequestLine(rawData, dynamic_cast<HttpRequest&>(msg));
 			break;
 		case Invalid:
-			throw(parserException("9"));//Invalid Method
+			throw(parserException("9", 501));//Invalid Method
 	}
 	return true;
 }
@@ -660,10 +669,9 @@ bool HttpParser::validateContentTypeField(std::list<std::string>& value){
 	return true;
 }
 
+//"Expect: 100-continue": we never send the 100 response, clients send the body anyway after a short wait
 bool HttpParser::validateExpectField(std::list<std::string>& value){
 	toLower(value.front());
-	if (value.front() == "100-continue")
-		throw (parserException("20"));//100 Continue\r\n\r\n response
 	return true;
 }
 
@@ -703,7 +711,7 @@ bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
 	size_t header_end = rawData.find("\r\n\r\n", _str_pos);
 	if (header_end == std::string::npos){
 		if (rawData.size() >= _header_size_limit)
-			throw (parserException("21"));
+			throw (parserException("21", 431));
 		if (rawData.find("\r\n", _str_pos) == 0){
 			setParsingStatus(Header);
 			setParsingStatus(Body);
@@ -711,7 +719,6 @@ bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
 			rawData.erase(0, 2);
 			return true;
 		}
-		std::cout << "HERE\n";
 		return false;
 	}
 	
@@ -734,7 +741,7 @@ bool HttpParser::parseHeader(std::string& rawData, HttpMessage& msg){
 bool HttpParser::parseBodyLength(std::string& rawData, HttpMessage& msg, header_t header){
 	size_t content_length = std::atoll((header.at("content-length").front().c_str()));
 	if (content_length > _body_size_limit)
-		throw (parserException("22"));
+		throw (parserException("22", 413));
 	
 	if (content_length > RAM_LIMIT && msg.getBodyFd() == -1)
 		msg.openBodyFd();
@@ -777,9 +784,10 @@ bool HttpParser::extractHex(std::string& hex_str){
 	}
 
 	_chunk_size = res;
-	if (_chunk_size >= _body_size_limit - _bytes_read
+	if (_bytes_read >= _body_size_limit //the subtraction below would wrap around
+		|| _chunk_size >= _body_size_limit - _bytes_read
 		|| _chunk_size >= _chunk_size_limit)
-		throw (parserException("25"));
+		throw (parserException("25", 413));
 
 	return true;
 }
@@ -791,7 +799,7 @@ bool HttpParser::parseChunkSize(std::string& rawData){
 	size_t size_line_end = rawData.find("\r\n");
 	if (size_line_end == std::string::npos){
 		if (rawData.size() >= _chunk_size_limit || _bytes_read >= _body_size_limit)
-			throw (parserException("26"));
+			throw (parserException("26", 413));
 		return false;
 	}
 
@@ -799,7 +807,7 @@ bool HttpParser::parseChunkSize(std::string& rawData){
 	std::string hex_str;
 	
 	size_t extension_start = rawData.find(";");
-	if (extension_start != std::string::npos){
+	if (extension_start < size_line_end){ //a ';' after this line belongs to the data
 		if (rawData.find('\n') != size_line_end + 1
 			|| (rawData.find('\r') != size_line_end && rawData.find('\r') != std::string::npos))
 			throw(parserException("27"));
@@ -867,8 +875,8 @@ bool HttpParser::parseChunkTrailer(std::string& rawData){
 	if (checkEncodingStatus(Chunk_data_crlf) == false)
 		return false;
 
-	if (rawData.size() >= _body_size_limit - _bytes_read)
-		throw (parserException("30"));
+	if (_bytes_read >= _body_size_limit || rawData.size() >= _body_size_limit - _bytes_read)
+		throw (parserException("30", 413));
 	size_t trailer_end = rawData.find("\r\n");
 	if (trailer_end == std::string::npos)
 		return false;

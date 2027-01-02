@@ -5,7 +5,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <signal.h>
+#include <csignal>
 #include <ctime>
 #include <cstdio>
 #include <cerrno>
@@ -64,6 +64,7 @@ class CgiHandler
         const std::string& getOutputBuffer() const;
         bool isTimedOut(int timeoutSeconds) const;
 
+        // empty string = the output is not a valid CGI response
         static std::string formatResponse(const std::string& cgiOutput);
 };
 

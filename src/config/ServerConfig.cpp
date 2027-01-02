@@ -1,6 +1,6 @@
 #include "../../include/config/ServerConfig.hpp"
 
-LocationConfig::LocationConfig() : path(""), root(""), index(""), autoindex(false), uploadStore(""), redirectCode(0)
+LocationConfig::LocationConfig() : path(""), root(""), ownRoot(false), index(""), autoindex(false), uploadStore(""), session(false), redirectCode(0)
 {
 
 }

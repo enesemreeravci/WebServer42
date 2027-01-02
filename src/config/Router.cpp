@@ -1,4 +1,6 @@
 #include "../../include/config/Router.hpp"
+#include "../../include/utils/Utils.hpp"
+#include <cstdlib>
 
 
 Router::Router() {}
@@ -52,6 +54,69 @@ bool Router::hasCgiExtension(const std::string& path, const std::string& ext) co
 }
 
 
+// "/uploads" location, "/uploads/a.txt" -> "/a.txt"
+std::string Router::stripLocation(const LocationConfig& loc, const std::string& cleanPath) const
+{
+    if(loc.path.empty() || loc.path == "/")
+        return cleanPath;
+    size_t len = loc.path.size();
+    if(loc.path[len - 1] == '/')
+        --len; // keep the '/' at the beginning of the result
+    return cleanPath.substr(len);
+}
+
+// Decodes %XX and resolves "." and "..". This must be done before choosing the location,
+// otherwise "/uploads/../index.html" would use the rules of /uploads for another directory.
+// Returns false if the path is not valid or goes above the root
+bool Router::cleanUrlPath(const std::string& path, std::string& cleanPath) const
+{
+    std::string decoded;
+    for(size_t i = 0; i < path.size(); ++i)
+    {
+        if(path[i] == '%' && i + 2 < path.size())
+        {
+            char c = static_cast<char>(std::strtol(path.substr(i + 1, 2).c_str(), NULL, 16));
+            if(c == '\0')
+                return false; // would cut the file name in C functions
+            decoded += c;
+            i += 2;
+        }
+        else
+            decoded += path[i];
+    }
+
+    std::vector<std::string> parts;
+    bool isDir = true; // ends with '/', "." or ".."
+    size_t start = 0;
+    while(start < decoded.size())
+    {
+        size_t end = decoded.find('/', start);
+        bool last = (end == std::string::npos);
+        if(last)
+            end = decoded.size();
+        std::string part = decoded.substr(start, end - start);
+
+        isDir = !last || part == "." || part == "..";
+        if(part == "..")
+        {
+            if(parts.empty())
+                return false;
+            parts.pop_back();
+        }
+        else if(!part.empty() && part != ".")
+            parts.push_back(part);
+        start = end + 1;
+    }
+
+    cleanPath = "";
+    for(size_t i = 0; i < parts.size(); ++i)
+        cleanPath += "/" + parts[i];
+    if(isDir)
+        cleanPath += "/";
+    return true;
+}
+
+
 // loc.root = "./www" 
 // cleanPath = "/cgi-bin/test.py"
 
@@ -59,29 +124,36 @@ bool Router::hasCgiExtension(const std::string& path, const std::string& ext) co
 std::string Router::buildFilePath(const LocationConfig& loc, const std::string& cleanPath) const
 {
     std::string root = loc.root;
+    // location /kapouet { root /tmp/www; } : /kapouet/pouic -> /tmp/www/pouic
+    std::string path = loc.ownRoot ? stripLocation(loc, cleanPath) : cleanPath;
 
     if(!root.empty() && root[root.size() - 1] == '/')
     {
         root.erase(root.size() - 1); // delete the last slash
     }
-    if(cleanPath.empty() || cleanPath[0] != '/')
-        return root + "/" + cleanPath;
-    return root + cleanPath;
+    if(path.empty() || path[0] != '/')
+        return root + "/" + path;
+    return root + path;
 }
 
 
 
 // port = 8080, hostHeader = "site1.com:8080" -> host = "site1.com"
 // Filter configs by port, match host against serverNames (fallback to first server on that port
-const ServerConfig& Router::matchServer(const std::vector<ServerConfig>& configs, int port, const std::string& hostHeader) const
+const ServerConfig& Router::matchServer(const std::vector<ServerConfig>& configs, const std::string& listenHost,
+                                        int port, const HttpRequest& request) const
 {
-    std::string host = stripPort(hostHeader); // site1.com:8080 -> site1.com
+    std::string host;
+    const header_t& headers = request.getHeader();
+    header_t::const_iterator it = headers.find("host"); // the parser stores names in lowercase
+    if(it != headers.end() && !it->second.empty())
+        host = stripPort(it->second.front()); // site1.com:8080 -> site1.com
 
     const ServerConfig* defaultServer = NULL;
 
     for(size_t i =0 ; i < configs.size(); ++i)
     {
-        if(configs[i].port != port)
+        if(configs[i].port != port || configs[i].host != listenHost)
             continue;
         if(defaultServer == NULL)
             defaultServer = &configs[i];
@@ -127,34 +199,17 @@ const LocationConfig* Router::matchLocation(const ServerConfig& server, const st
 }
 
 
-RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, const HttpRequest& request) const
+RouteResult Router::resolve(const ServerConfig& server, const HttpRequest& request) const
 {
     RouteResult result;
-
-    // based on the current http part std::map is designed like this 
-    // typedef std::map<std::string, std::list<std::string> > header_t;
-    // it is time to merge them I guess   
-
-
-    // TODO: Once HttpResponse status codes/enum are finalized,
-    // map these status codes (301, 302, 405, 413) to HttpResponse's status type.
-    const header_t& headers = request.getHeader();
-    std::string hostHeader = "";
-
-    header_t::const_iterator it = headers.find("Host");
-
-    if(it == headers.end()) 
-        it = headers.find("host");
-    if(it != headers.end() && !it->second.empty())
-        hostHeader = it->second.front();
-
-    const ServerConfig& server = matchServer(configs, port, hostHeader);
     result.server = &server;
 
-    const HttpRequestTarget& reqTarget = request.getTarget();
-    std::string cleanPath = reqTarget.getPath();
-    if (cleanPath.empty())
-        cleanPath = extractPath(reqTarget.getTarget());
+    std::string cleanPath;
+    if(!cleanUrlPath(request.getTarget().getPath(), cleanPath))
+    {
+        result.statusCode = 400;
+        return result;
+    }
     const LocationConfig* matchedLoc = matchLocation(server, cleanPath);
     if (matchedLoc != NULL)
         result.fallbackLocation = *matchedLoc;
@@ -183,10 +238,23 @@ RouteResult Router::resolve(const std::vector<ServerConfig>& configs, int port, 
     }
 
     std::string targetPath = cleanPath;
-    if (!targetPath.empty() && targetPath[targetPath.size() - 1] == '/' && !loc->index.empty())
+    // for a directory use the index file, if there is one
+    if(targetPath[targetPath.size() - 1] == '/' && !loc->index.empty()
+        && request.getMethod() == "GET"
+        && Utils::isRegularFile(buildFilePath(*loc, targetPath + loc->index)))
         targetPath += loc->index;
 
+    result.relativePath = stripLocation(*loc, cleanPath);
     result.resolvedPath = buildFilePath(*loc, targetPath);
-    result.isCgi = hasCgiExtension(targetPath, loc->cgiExt);
+    for(size_t i = 0; i < loc->cgiExt.size(); ++i)
+    {
+        if(hasCgiExtension(targetPath, loc->cgiExt[i]))
+        {
+            result.isCgi = true;
+            if(i < loc->cgiPass.size())
+                result.cgiInterpreter = loc->cgiPass[i];
+            break;
+        }
+    }
     return result;
 }

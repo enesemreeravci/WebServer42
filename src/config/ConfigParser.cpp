@@ -256,6 +256,7 @@ LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& 
             if(args.size() != 1)
                 throw std::runtime_error("Config error: 'root' expects 1 argument");
             loc.root = args[0];
+            loc.ownRoot = true;
         }
         else if(directive == "index")
         {
@@ -286,15 +287,17 @@ LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& 
         }
         else if(directive == "cgi_ext")
         {
-            if(args.size() != 1)
-                throw std::runtime_error("Config error: 'cgi_ext'");
-            loc.cgiExt = args[0];
+            loc.cgiExt = args;
         }
         else if(directive == "cgi_pass")
         {
-            if(args.size() != 1)
-                throw std::runtime_error("Config error: 'cgi_pass'");
-            loc.cgiPass = args[0];
+            loc.cgiPass = args;
+        }
+        else if(directive == "session")
+        {
+            if((args.size() != 1) || (args[0] != "on" && args[0] != "off"))
+                throw std::runtime_error("Config error: 'session' is not on/off");
+            loc.session = (args[0] == "on");
         }
         else if(directive == "return")
         {
@@ -312,6 +315,10 @@ LocationConfig ConfigParser::parseLocationBlock(const std::vector<std::string>& 
         }
     }
     expectToken(tokens, index, "}");
+
+    // every extension needs its own interpreter, no cgi_pass at all = scripts are executed directly
+    if(!loc.cgiPass.empty() && loc.cgiPass.size() != loc.cgiExt.size())
+        throw std::runtime_error("Config error: 'cgi_ext' and 'cgi_pass' need the same number of arguments");
     return loc;
 } 
 

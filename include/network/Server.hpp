@@ -4,12 +4,14 @@
 #include "Client.hpp"
 #include "../config/ServerConfig.hpp"
 #include "../config/Router.hpp"
+#include "../session/SessionHandler.hpp"
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <iostream>
 #include <unistd.h>
 #include <cstdio>
 #include <netinet/in.h>
+#include <netdb.h>
 #include <cstring>
 #include <fcntl.h>
 #include <poll.h>
@@ -38,7 +40,7 @@ class Server
         // CGI pipe descriptors and their directions.
         std::map<int, int> _cgiToClientFd;
         // CGI children that still need to be reaped.
-        std::vector<CgiHandler*> _pendingReap;
+        std::vector<pid_t> _pendingReap;
 
         void acceptClient(int listenFd);
         bool readClient(size_t index);
@@ -47,6 +49,15 @@ class Server
         bool queueResponse(size_t index, const std::string& response);
 
         void checkPendingCgi();
+        void reapKilledChildren();
+        void checkTimeouts();
+        void handleEvents();
+
+        const ServerConfig& getClientServer(const Client& client) const;
+        void routeRequest(size_t index, Client& client);
+        void queueError(size_t index, Client& client, int statusCode, const std::string& extraHeaders = "");
+        std::string buildErrorResponse(int statusCode, const ServerConfig& server,
+                                       const std::string& extraHeaders = "") const;
 
         void removePollFd(int fd);
         void enableClientPollout(int clientFd);
@@ -61,22 +72,22 @@ class Server
 
         void cleanupClientCgi(Client& client, bool terminate);
         
-        bool HandleCgiPipeEvent(size_t index, size_t& monitoredCount);
-        bool HandleClientEvent(size_t index, size_t& monitoredCount);
+        bool HandleCgiPipeEvent(size_t index);
+        bool HandleClientEvent(size_t index);
     
         std::vector<ServerConfig> _configs; // to store the all parsed server blocks
         Router _router;
-        std::map<int, int> _listenFdToPort; // to keep track of which listenin socket fd is connected to which port      
+        SessionHandler _sessionHandler;
+        std::map<int, std::pair<std::string, int> > _listenFdToAddress; // listening socket fd -> host and port
         std::string buildHttpResponse(int statusCode, const std::string& body,
                                       const std::string& contentType = "text/plain",
                                       const std::string& extraHeaders = "") const;
-        std::string handleStaticRequest(const HttpRequest& request, const RouteResult& route) const;
         void handleSignal(int sig);
     public:
         Server();
         ~Server();
 
-        bool setupListeninSocket(int port);
+        bool setupListeninSocket(const std::string& host, int port);
         void run();
 
         bool initServers(const std::vector<ServerConfig>& configs);

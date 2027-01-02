@@ -23,7 +23,11 @@ SRCS = src/main.cpp \
 	   src/http/HttpRequestTarget.cpp \
 	   src/http/HttpResponse.cpp \
 	   src/http/HttpParser.cpp \
+	   src/http/StaticHandler.cpp \
 	   src/cgi/CgiHandler.cpp \
+	   src/session/Cookie.cpp \
+	   src/session/SessionManager.cpp \
+	   src/session/SessionHandler.cpp \
 	   src/utils/Utils.cpp \
 	   src/config/ServerConfig.cpp \
 	   src/config/ConfigParser.cpp \
